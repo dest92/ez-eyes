@@ -34,3 +34,13 @@ Outstanding, measured, Rust Perf Book-compliant optimizations:
 | P12-02 | `minor` | `app/src/main.rs:50`, `app/src/bg.rs:190` | Rebase/merge onto `main` keeping `SEC-004` native `SingleInstance` (no `single-instance` crate) and `SEC-007` `FOCUS_MIN_INTERVAL` rate limiter inside `spawn_focus_listener`. | Keep both security fixes intact and rerun `just check-all` + `just cross`. |
 | P12-03 | `nit` | `app/src/bg.rs:116-195` | `64 KiB` stack on bridge/timer/focus and `128 KiB` on executor/writer are flat, non-recursive loops with tiny frames (`< 2 KiB`). | Safe; revisit only if new work adds deep recursion or large stack buffers. |
 | P12-04 | `nit` | `docs/perf.md` | Clearly distinguishes Working Set trimming (standby/pagefile) from Private Bytes. | No change needed. |
+
+## Round 2 (merge)
+
+- **Date:** 2026-12-20
+- **Merge commits:** `5921923`, `26e6b0b` in `F:/Trabajo/ezeyes-perf`
+- **Verdict:** **PASS**
+
+All security fixes from `main` are preserved intact (`q0025`–`q0038` all passing, **33 passed** in `regressions`), `trim_working_set()` is cleanly isolated in `crates/ezeyes-platform/src/windows_mem.rs` (18 lines) with two single-op `unsafe` blocks satisfying `SEC-017` (`multiple_unsafe_ops_per_block = "deny"`), `fmt`, `clippy --all-targets --all-features -D warnings`, `cargo test --locked --workspace --all-features`, and all 6 `scripts/check.py` checks exit `0`.
+
+Ready to merge to `main`.
