@@ -6,6 +6,7 @@ use ezeyes_core::{Preset, Tone};
 fn preset_selection_emits_committed_apply() {
     for preset in [
         Preset::Day,
+        Preset::Soft,
         Preset::Evening,
         Preset::Night,
         Preset::LateNight,

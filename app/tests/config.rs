@@ -42,6 +42,10 @@ fn config_roundtrips_toml() -> Result<(), Box<dyn std::error::Error>> {
                 preset: Preset::Day,
             },
             ScheduleEntry {
+                start: TimeOfDay::new(10, 0).map_err(|e| format!("{e:?}"))?,
+                preset: Preset::Soft,
+            },
+            ScheduleEntry {
                 start: TimeOfDay::new(19, 30).map_err(|e| format!("{e:?}"))?,
                 preset: Preset::Custom(custom),
             },
@@ -71,6 +75,14 @@ fn config_roundtrips_toml() -> Result<(), Box<dyn std::error::Error>> {
     };
     config::save(&path, &updated)?;
     assert_eq!(config::load(&path)?, updated);
+
+    // Legacy config without `soft` continues to load unchanged.
+    let legacy = dir.path("legacy.toml");
+    fs::write(
+        &legacy,
+        "schema_version = 1\nenabled = true\n[custom_tone]\nkelvin = 6500\nbrightness = 1.0\n[schedule]\ntransition_minutes = 45\n[[schedule.entries]]\nhour = 7\nminute = 0\npreset = \"day\"\n[[schedule.entries]]\nhour = 18\nminute = 0\npreset = \"evening\"\n[[schedule.entries]]\nhour = 21\nminute = 0\npreset = \"night\"\n[[schedule.entries]]\nhour = 23\nminute = 0\npreset = \"late_night\"\n",
+    )?;
+    assert_eq!(config::load(&legacy)?.schedule, Schedule::default());
     Ok(())
 }
 

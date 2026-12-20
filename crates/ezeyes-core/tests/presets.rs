@@ -10,6 +10,10 @@ fn preset_default_values() {
     assert_eq!(Preset::Day.tone().kelvin(), 6500);
     assert!((Preset::Day.tone().brightness() - 1.00).abs() <= f32::EPSILON);
 
+    assert_eq!(Preset::Soft.tone(), Tone::SOFT);
+    assert_eq!(Preset::Soft.tone().kelvin(), 5800);
+    assert!((Preset::Soft.tone().brightness() - 1.00).abs() <= f32::EPSILON);
+
     assert_eq!(Preset::Evening.tone(), Tone::EVENING);
     assert_eq!(Preset::Evening.tone().kelvin(), 3500);
     assert!((Preset::Evening.tone().brightness() - 0.65).abs() <= f32::EPSILON);
@@ -217,6 +221,7 @@ fn ramp_from_tone_rejects_short_lengths() {
 fn preset_ramp_snapshot() -> Result<(), Error> {
     let presets = [
         ("day", Preset::Day),
+        ("soft", Preset::Soft),
         ("evening", Preset::Evening),
         ("night", Preset::Night),
         ("late_night", Preset::LateNight),
