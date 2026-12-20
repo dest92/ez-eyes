@@ -114,6 +114,7 @@ fn confirmed_state_updates_and_ignores_stale_generation() {
         Msg::WriterApplied {
             tone: Preset::Night.tone(),
             generation: g2,
+            limited: false,
         },
     );
     assert_eq!(state.confirmed, Some(Preset::Night.tone()));
@@ -125,6 +126,7 @@ fn confirmed_state_updates_and_ignores_stale_generation() {
         Msg::WriterApplied {
             tone: Preset::Evening.tone(),
             generation: g1,
+            limited: false,
         },
     );
     assert_eq!(state.confirmed, Some(Preset::Night.tone()));
@@ -140,6 +142,7 @@ fn writer_failure_preserves_confirmed_and_shows_error() {
         Msg::WriterApplied {
             tone: Preset::Day.tone(),
             generation: g1,
+            limited: false,
         },
     );
     let _ = update(&mut state, Msg::SelectPreset(Preset::LateNight));
@@ -205,6 +208,7 @@ fn view_model_snapshots() {
         Msg::WriterApplied {
             tone: Preset::Evening.tone(),
             generation,
+            limited: false,
         },
     );
 

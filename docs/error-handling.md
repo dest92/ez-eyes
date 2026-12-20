@@ -7,6 +7,7 @@
 - Platform/infra errors identify the operation and resource, preserve OS codes and error chains. UI translates typed errors into understandable messages and recovery actions.
 - Use `thiserror` for library errors when introduced. Restrict `anyhow` to main/composition root for context and exit reporting. Propagate via `?`, map errors at boundaries, and avoid `Box<dyn Error>` as the port contract.
 - Log errors once at the layer able to act. Include backend and useful context without personal data or per-frame spam.
+- Map all user-facing errors and statuses exclusively in [app/src/messages.rs](../app/src/messages.rs) via exhaustive matches (no wildcards or inline UI error strings).
 
 ## Restoration protocol
 

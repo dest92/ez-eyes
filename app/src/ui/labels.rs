@@ -1,5 +1,6 @@
 //! Pure formatting helpers for preset labels, active chip matching, and schedule status.
 
+use crate::messages::Notice;
 use ezeyes_core::{Clock, Preset, SECS_PER_DAY, Schedule, Tone, local_secs_of_day};
 
 /// Computes local seconds of day using an injected clock and UTC-offset provider.
@@ -44,7 +45,7 @@ pub fn schedule_line(
     enabled: bool,
 ) -> String {
     if !enabled || !follow_schedule {
-        return "Manual".to_string();
+        return Notice::ManualMode.text().to_string();
     }
     let now = local_secs % SECS_PER_DAY;
     let next = schedule
@@ -53,7 +54,7 @@ pub fn schedule_line(
         .find(|entry| entry.start.secs() > now)
         .or_else(|| schedule.entries().first());
     let Some(entry) = next else {
-        return "Manual".to_string();
+        return Notice::ManualMode.text().to_string();
     };
     let name = match entry.preset {
         Preset::Day => "Day",
@@ -87,9 +88,9 @@ pub fn schedule_status(state: &crate::ui::State) -> String {
     state.last_local_secs.map_or_else(
         || {
             if state.follow_schedule && state.config.enabled {
-                "Following schedule".to_string()
+                Notice::FollowingSchedule.text().to_string()
             } else {
-                "Manual".to_string()
+                Notice::ManualMode.text().to_string()
             }
         },
         |secs| {

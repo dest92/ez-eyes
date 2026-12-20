@@ -47,7 +47,7 @@ Evidence on sleep outcomes is mixed; ez-eyes is a comfort tool, not a treatment.
 
 ## Platforms
 
-- **Windows** — working (GDI gamma ramps; SDR).
+- **Windows** — working (GDI gamma ramps; SDR; gracefully limits strength on stock Windows and offers an optional UAC prompt to unlock the full range).
 - **Linux (X11)** — backend ready (XRandR).
 - **Linux (Wayland — wlroots)** — in progress.
 - **macOS** — in progress.

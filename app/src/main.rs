@@ -9,6 +9,7 @@ mod tray;
 
 use bg::Debouncer;
 use ezeyes::config;
+use ezeyes::messages::{self, Notice};
 use ezeyes::startup::{self, InstanceAction, LaunchMode};
 use ezeyes::ui::theme::{self, Variant};
 use ezeyes::ui::{self, Cmd, Msg, State, view as ui_view};
@@ -50,19 +51,13 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let open_window = match startup::parse_args(&refs) {
-        LaunchMode::Version => {
-            println!("ezeyes {}", env!("CARGO_PKG_VERSION"));
-            return;
-        }
-        LaunchMode::Reset => {
-            run_reset();
-            return;
-        }
+        LaunchMode::Version => return println!("ezeyes {}", env!("CARGO_PKG_VERSION")),
+        LaunchMode::Reset => return run_reset(),
         LaunchMode::Run { open_window } => open_window,
     };
 
     let Ok(instance) = single_instance::SingleInstance::new(SINGLE_INSTANCE_ID) else {
-        eprintln!("ezeyes: failed to acquire single-instance lock");
+        eprintln!("ezeyes: {}", Notice::SingleInstanceFailed.text());
         return;
     };
     match startup::instance_action(instance.is_single(), open_window) {
@@ -88,18 +83,17 @@ fn main() {
 #[cfg(target_os = "windows")]
 fn run_reset() {
     let mut backend = ezeyes_platform::WindowsGamma::new();
-    match startup::reset_displays(&mut backend, 256) {
-        Ok(count) => println!("ezeyes: reset gamma on {count} display(s)"),
-        Err(err) => {
-            eprintln!("ezeyes: reset failed: {err:?}");
-            std::process::exit(1);
-        }
+    if let Ok(count) = startup::reset_displays(&mut backend, 256) {
+        println!("ezeyes: reset gamma on {count} display(s)");
+    } else {
+        eprintln!("ezeyes: {}", Notice::ResetFailed.text());
+        std::process::exit(1);
     }
 }
 
 #[cfg(not(target_os = "windows"))]
 fn run_reset() {
-    eprintln!("ezeyes: --reset is currently implemented on Windows only");
+    eprintln!("ezeyes: {}", Notice::ResetUnsupported.text());
     std::process::exit(1);
 }
 
@@ -111,7 +105,7 @@ fn load_initial_ui() -> (Option<PathBuf>, State) {
     };
     let mut ui_state = State::new(loaded);
     if let Some(err) = load_err {
-        ui_state.error = Some(err.to_string());
+        ui_state.error = Some(messages::from_config_error(&err).text().to_string());
     }
     (config_path, ui_state)
 }
@@ -197,13 +191,13 @@ fn run_cmd(app: &mut App, cmd: &Cmd) -> Task<Msg> {
         } => {
             if !app.writer.send_apply(*generation, *tone) {
                 app.ui.pending = None;
-                app.ui.error = Some("Writer is busy; please try again".to_string());
+                app.ui.error = Some(Notice::WriterBusy.text().to_string());
             }
             Task::none()
         }
         Cmd::Restore => {
             if !app.writer.send_restore() {
-                app.ui.error = Some("Writer is busy; please try again".to_string());
+                app.ui.error = Some(Notice::WriterBusy.text().to_string());
             }
             Task::none()
         }
@@ -216,6 +210,11 @@ fn run_cmd(app: &mut App, cmd: &Cmd) -> Task<Msg> {
             Task::none()
         }
         Cmd::SaveConfig => save_config(app),
+        Cmd::UnlockFullRange => {
+            let res = ezeyes_platform::unlock_gamma_range()
+                .map_err(|_| Notice::UnlockFailed.text().to_string());
+            Task::done(Msg::UnlockResult(res))
+        }
         Cmd::OpenWindow => open_settings(app),
         Cmd::CloseWindow => app.window_id.take().map_or_else(Task::none, window::close),
         Cmd::Quit => shutdown_app(app),
@@ -226,7 +225,7 @@ fn save_config(app: &mut App) -> Task<Msg> {
     if let Some(path) = &app.config_path
         && let Err(err) = config::save(path, &app.ui.config)
     {
-        app.ui.error = Some(err.to_string());
+        app.ui.error = Some(messages::from_config_error(&err).text().to_string());
     }
     Task::none()
 }

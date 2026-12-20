@@ -30,6 +30,7 @@ impl Clock for FakeClock {
 #[derive(Debug)]
 pub struct FakeGamma {
     displays: BTreeMap<u32, (Ramp, Ramp)>,
+    max_deviation: Option<u16>,
     pub applied: Vec<(u32, Ramp)>,
     pub restored: Vec<u32>,
 }
@@ -48,9 +49,18 @@ impl FakeGamma {
                 .into_iter()
                 .map(|(id, ramp)| (id, (ramp.clone(), ramp)))
                 .collect(),
+            max_deviation: None,
             applied: Vec::new(),
             restored: Vec::new(),
         }
+    }
+
+    /// Rejects ramps whose end-of-channel value drops more than `max_dev` below `u16::MAX`
+    /// (mimics stock Windows `SetDeviceGammaRamp` rejection without `GdiIccGammaRange`).
+    #[must_use]
+    pub fn with_max_deviation(mut self, max_dev: u16) -> Self {
+        self.max_deviation = Some(max_dev);
+        self
     }
 
     /// Ramp currently active on a display.
@@ -69,6 +79,17 @@ impl Gamma for FakeGamma {
         let (_, current) = self.displays.get_mut(&id).ok_or(Error::NoDisplay)?;
         if [ramp.r().len(), ramp.g().len(), ramp.b().len()] != [current.len(); 3] {
             return Err(Error::BadRamp);
+        }
+        if let Some(max_dev) = self.max_deviation {
+            let min_end = [ramp.r().last(), ramp.g().last(), ramp.b().last()]
+                .into_iter()
+                .flatten()
+                .copied()
+                .min()
+                .unwrap_or(u16::MAX);
+            if u16::MAX.saturating_sub(min_end) > max_dev {
+                return Err(Error::Unsupported);
+            }
         }
         *current = ramp.clone();
         self.applied.push((id, ramp.clone()));

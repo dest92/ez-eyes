@@ -1,7 +1,8 @@
 //! Single-writer gamma worker with capacity-1 replaceable preview slot,
 //! bounded reliable command channel, and priority shutdown signaling.
 
-use ezeyes_core::{ApplyOutcome, Clock, Engine, EngineError, Gamma, Tone};
+use crate::worker_fallback::{apply_and_report, format_engine_error};
+use ezeyes_core::{Clock, Engine, Gamma, Tone};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Condvar, Mutex};
@@ -20,9 +21,15 @@ pub enum WriterCmd {
 /// Confirmed events emitted by the single gamma writer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum WriterEvent {
-    Applied { tone: Tone, generation: u64 },
+    Applied {
+        tone: Tone,
+        generation: u64,
+        limited: bool,
+    },
     Restored,
-    Failed { message: String },
+    Failed {
+        message: String,
+    },
 }
 
 #[derive(Default)]
@@ -222,28 +229,6 @@ pub fn run<G: Gamma, C: Clock>(
     }
 }
 
-fn apply_and_report<G: Gamma, C: Clock>(
-    engine: &mut Engine<G, C>,
-    generation: u64,
-    tone: Tone,
-    evt_tx: &SyncSender<WriterEvent>,
-) {
-    match engine.apply_if_current(generation, tone) {
-        Ok(ApplyOutcome::Applied { generation, .. }) => {
-            let _ = evt_tx.try_send(WriterEvent::Applied { tone, generation });
-        }
-        Ok(ApplyOutcome::Unchanged) => {
-            let _ = evt_tx.try_send(WriterEvent::Applied { tone, generation });
-        }
-        Ok(ApplyOutcome::Idle) => {}
-        Err(err) => {
-            let _ = evt_tx.try_send(WriterEvent::Failed {
-                message: format_engine_error(&err),
-            });
-        }
-    }
-}
-
 fn restore_and_report<G: Gamma, C: Clock>(
     engine: &mut Engine<G, C>,
     evt_tx: &SyncSender<WriterEvent>,
@@ -273,20 +258,5 @@ fn shutdown_and_report<G: Gamma, C: Clock>(
                 message: format_engine_error(&err),
             });
         }
-    }
-}
-
-fn format_engine_error(err: &EngineError) -> String {
-    match err {
-        EngineError::Backend { source, .. } => format!("Display error: {source:?}"),
-        EngineError::PartialApply {
-            failed_display,
-            source,
-            ..
-        } => format!("Display {failed_display} failed: {source:?}"),
-        EngineError::RestoreFailed { failures } => {
-            format!("Restore failed on {} display(s)", failures.len())
-        }
-        EngineError::ShutDown => "Gamma engine is shut down".to_string(),
     }
 }

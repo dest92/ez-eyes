@@ -1,4 +1,4 @@
-//! Issue P0: stock Windows rejects steep gamma ramps when GdiIccGammaRange is absent.
+//! Issue P0: stock Windows rejects steep gamma ramps when `GdiIccGammaRange` is absent.
 //! Root cause: writer reported Unsupported directly instead of degrading to the strongest accepted blend.
 //! Fixed in: fix/gamma-range (binary search fallback in writer + `limited` flag on confirmed state).
 
@@ -36,14 +36,20 @@ fn q0016_rejected_ramp_degrades_to_strongest_accepted() {
         panic!("expected degraded Applied event, got: {events:?}");
     };
     assert!(limited, "expected limited = true on degraded apply");
-    assert_ne!(effective, Tone::DAY, "should apply a meaningful warm/dim blend");
+    assert_ne!(
+        effective,
+        Tone::DAY,
+        "should apply a meaningful warm/dim blend"
+    );
     assert!(
         effective.kelvin() > Preset::LateNight.tone().kelvin()
             || effective.brightness() > Preset::LateNight.tone().brightness(),
         "effective tone {effective:?} must be milder than rejected target"
     );
     assert!(
-        !events.iter().any(|e| matches!(e, WriterEvent::Failed { .. })),
+        !events
+            .iter()
+            .any(|e| matches!(e, WriterEvent::Failed { .. })),
         "degraded apply must not emit Failed"
     );
 }

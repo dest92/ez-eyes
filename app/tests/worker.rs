@@ -32,7 +32,11 @@ fn preview_flood_does_not_starve_commit_or_shutdown() {
 
     assert!(events.iter().any(|e| matches!(
         e,
-        WriterEvent::Applied { tone, generation: 2 } if *tone == Preset::Night.tone()
+        WriterEvent::Applied {
+            tone,
+            generation: 2,
+            limited: false,
+        } if *tone == Preset::Night.tone()
     )));
     assert!(events.iter().any(|e| matches!(e, WriterEvent::Restored)));
 }

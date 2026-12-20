@@ -4,11 +4,13 @@
 mod windows;
 #[cfg(target_os = "windows")]
 mod windows_gdi;
+#[cfg(all(test, target_os = "windows"))]
+mod windows_hw_presets;
 
 #[cfg(target_os = "windows")]
 pub use windows::WindowsGamma;
 #[cfg(target_os = "windows")]
-pub use windows_gdi::{FocusEvent, local_utc_offset_secs, signal_focus_window};
+pub use windows_gdi::{FocusEvent, local_utc_offset_secs, signal_focus_window, unlock_gamma_range};
 
 /// Fallback local UTC offset (seconds) for platforms without an OS query yet.
 #[cfg(not(target_os = "windows"))]
@@ -39,6 +41,12 @@ impl FocusEvent {
 #[must_use]
 pub const fn signal_focus_window() -> bool {
     false
+}
+
+/// Fallback stub for Windows `GdiIccGammaRange` elevation unlock.
+#[cfg(not(target_os = "windows"))]
+pub const fn unlock_gamma_range() -> Result<(), ezeyes_core::Error> {
+    Err(ezeyes_core::Error::Unsupported)
 }
 
 #[cfg(target_os = "linux")]

@@ -20,6 +20,28 @@ fn assert_plain(msg: &str) {
     }
 }
 
+fn check_config_errors() {
+    let path = PathBuf::from("config.toml");
+    let config_errors = [
+        ConfigError::NoConfigDir,
+        ConfigError::Io {
+            path: path.clone(),
+            source: io::Error::new(io::ErrorKind::PermissionDenied, "denied"),
+        },
+        ConfigError::InvalidTone {
+            path: path.clone(),
+            reason: ToneError::KelvinOutOfRange,
+        },
+        ConfigError::InvalidSchedule {
+            path,
+            reason: ezeyes_core::ScheduleError::EmptySchedule,
+        },
+    ];
+    for err in &config_errors {
+        assert_plain(from_config_error(err).text());
+    }
+}
+
 #[test]
 fn q0018_every_error_has_a_message() {
     for err in [Error::Unsupported, Error::NoDisplay, Error::BadRamp] {
@@ -50,25 +72,7 @@ fn q0018_every_error_has_a_message() {
     for err in &engine_errors {
         assert_plain(from_engine_error(err).text());
     }
-    let path = PathBuf::from("config.toml");
-    let config_errors = [
-        ConfigError::NoConfigDir,
-        ConfigError::Io {
-            path: path.clone(),
-            source: io::Error::new(io::ErrorKind::PermissionDenied, "denied"),
-        },
-        ConfigError::InvalidTone {
-            path: path.clone(),
-            reason: ToneError::KelvinOutOfRange,
-        },
-        ConfigError::InvalidSchedule {
-            path,
-            reason: ezeyes_core::ScheduleError::EmptySchedule,
-        },
-    ];
-    for err in &config_errors {
-        assert_plain(from_config_error(err).text());
-    }
+    check_config_errors();
     for notice in [
         Notice::WriterBusy,
         Notice::SingleInstanceFailed,
