@@ -7,12 +7,12 @@ mod bg;
 #[cfg(target_os = "windows")]
 mod tray;
 
-use bg::{Debouncer, SystemClock};
+use bg::Debouncer;
 use ezeyes::config;
+use ezeyes::startup::{self, InstanceAction, LaunchMode};
 use ezeyes::ui::theme::{self, Variant};
 use ezeyes::ui::{self, Cmd, Msg, State, view as ui_view};
-use ezeyes::worker::{self, WriterEvent, WriterHandle};
-use ezeyes_core::Engine;
+use ezeyes::worker::WriterHandle;
 use iced::futures::channel::mpsc as async_mpsc;
 use iced::futures::stream;
 use iced::{Element, Subscription, Task, Theme, window};
@@ -20,7 +20,7 @@ use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
-use std::thread::{self, JoinHandle};
+use std::thread::JoinHandle;
 
 const SINGLE_INSTANCE_ID: &str = "ezeyes-single-instance";
 
@@ -47,20 +47,35 @@ struct App {
 }
 
 fn main() {
-    if std::env::args().any(|arg| arg == "--version" || arg == "-V") {
-        println!("ezeyes {}", env!("CARGO_PKG_VERSION"));
-        return;
-    }
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let open_window = match startup::parse_args(&refs) {
+        LaunchMode::Version => {
+            println!("ezeyes {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+        LaunchMode::Reset => {
+            run_reset();
+            return;
+        }
+        LaunchMode::Run { open_window } => open_window,
+    };
 
     let Ok(instance) = single_instance::SingleInstance::new(SINGLE_INSTANCE_ID) else {
         eprintln!("ezeyes: failed to acquire single-instance lock");
         return;
     };
-    if !instance.is_single() {
-        return;
+    match startup::instance_action(instance.is_single(), open_window) {
+        InstanceAction::Start => {}
+        InstanceAction::SignalFocusAndExit => {
+            let _ = ezeyes_platform::signal_focus_window();
+            return;
+        }
+        InstanceAction::ExitSilently => return,
     }
 
-    if let Err(err) = iced::daemon(boot, update, view)
+    let boot_fn = move || boot(open_window);
+    if let Err(err) = iced::daemon(boot_fn, update, view)
         .title(title)
         .theme(app_theme)
         .subscription(subscription)
@@ -70,7 +85,25 @@ fn main() {
     }
 }
 
-fn boot() -> (App, Task<Msg>) {
+#[cfg(target_os = "windows")]
+fn run_reset() {
+    let mut backend = ezeyes_platform::WindowsGamma::new();
+    match startup::reset_displays(&mut backend, 256) {
+        Ok(count) => println!("ezeyes: reset gamma on {count} display(s)"),
+        Err(err) => {
+            eprintln!("ezeyes: reset failed: {err:?}");
+            std::process::exit(1);
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_reset() {
+    eprintln!("ezeyes: --reset is currently implemented on Windows only");
+    std::process::exit(1);
+}
+
+fn load_initial_ui() -> (Option<PathBuf>, State) {
     let config_path = config::default_path().ok();
     let (loaded, load_err) = match &config_path {
         Some(path) => config::load_or_default(path),
@@ -80,12 +113,17 @@ fn boot() -> (App, Task<Msg>) {
     if let Some(err) = load_err {
         ui_state.error = Some(err.to_string());
     }
+    (config_path, ui_state)
+}
+
+fn boot(open_on_start: bool) -> (App, Task<Msg>) {
+    let (config_path, mut ui_state) = load_initial_ui();
 
     let (writer, writer_rx) = WriterHandle::new();
     let (evt_tx, evt_rx) = mpsc::sync_channel(64);
     install_panic_hook(writer.clone());
 
-    let writer_join = spawn_writer(writer_rx, evt_tx);
+    let writer_join = bg::spawn_writer(writer_rx, evt_tx);
     let (msg_tx, msg_rx) = async_mpsc::channel(64);
     let stop_flag = Arc::new(AtomicBool::new(false));
     let debouncer = Debouncer::new();
@@ -93,6 +131,7 @@ fn boot() -> (App, Task<Msg>) {
     bg::spawn_writer_bridge(evt_rx, msg_tx.clone());
     bg::spawn_debouncer(Arc::clone(&debouncer), msg_tx.clone());
     bg::spawn_schedule_ticker(Arc::clone(&stop_flag), msg_tx.clone());
+    bg::spawn_focus_listener(Arc::clone(&stop_flag), msg_tx.clone());
 
     #[cfg(target_os = "windows")]
     let tray_handle = match tray::Tray::init(msg_tx) {
@@ -103,12 +142,15 @@ fn boot() -> (App, Task<Msg>) {
         }
     };
 
-    let initial_task = if ui_state.config.enabled {
+    let mut initial_tasks = Vec::new();
+    if ui_state.config.enabled {
         let local_secs = bg::current_local_secs();
-        Task::done(Msg::ScheduleTick { local_secs })
-    } else {
-        Task::none()
-    };
+        initial_tasks.push(Task::done(Msg::ScheduleTick { local_secs }));
+    }
+    if open_on_start {
+        initial_tasks.push(Task::done(Msg::TrayOpenSettings));
+    }
+    let initial_task = Task::batch(initial_tasks);
 
     (
         App {
@@ -128,6 +170,11 @@ fn boot() -> (App, Task<Msg>) {
 }
 
 fn update(app: &mut App, msg: Msg) -> Task<Msg> {
+    if matches!(msg, Msg::TrayOpenSettings)
+        && let Some(id) = app.window_id
+    {
+        return window::gain_focus(id);
+    }
     let cmds = ui::update(&mut app.ui, msg);
     let tasks = cmds.iter().map(|cmd| run_cmd(app, cmd)).collect::<Vec<_>>();
     Task::batch(tasks)
@@ -185,8 +232,8 @@ fn save_config(app: &mut App) -> Task<Msg> {
 }
 
 fn open_settings(app: &mut App) -> Task<Msg> {
-    if app.window_id.is_some() {
-        return Task::none();
+    if let Some(id) = app.window_id {
+        return window::gain_focus(id);
     }
     let (id, task) = window::open(window::Settings {
         size: ui_view::WINDOW_SIZE,
@@ -199,6 +246,7 @@ fn open_settings(app: &mut App) -> Task<Msg> {
 
 fn shutdown_app(app: &mut App) -> Task<Msg> {
     app.stop_flag.store(true, Ordering::Release);
+    let _ = ezeyes_platform::signal_focus_window();
     app.debouncer.stop();
     let _ = app.writer.send_shutdown();
     if let Some(join) = app.writer_join.take() {
@@ -239,35 +287,4 @@ fn install_panic_hook(writer: WriterHandle) {
         eprintln!("ezeyes panic (gamma restore signaled): {info}");
         prev(info);
     }));
-}
-
-#[cfg(target_os = "windows")]
-fn spawn_writer(
-    rx: worker::WriterRx,
-    evt_tx: mpsc::SyncSender<WriterEvent>,
-) -> Option<JoinHandle<()>> {
-    let backend = ezeyes_platform::WindowsGamma::new();
-    let engine = Engine::new(backend, SystemClock, 256).ok()?;
-    Some(thread::spawn(move || worker::run(engine, rx, evt_tx)))
-}
-
-#[cfg(not(target_os = "windows"))]
-fn spawn_writer(
-    rx: worker::WriterRx,
-    evt_tx: mpsc::SyncSender<WriterEvent>,
-) -> Option<JoinHandle<()>> {
-    struct Unsupported;
-    impl ezeyes_core::Gamma for Unsupported {
-        fn displays(&mut self) -> Result<Vec<u32>, ezeyes_core::Error> {
-            Err(ezeyes_core::Error::Unsupported)
-        }
-        fn apply(&mut self, _id: u32, _ramp: &ezeyes_core::Ramp) -> Result<(), ezeyes_core::Error> {
-            Err(ezeyes_core::Error::Unsupported)
-        }
-        fn restore(&mut self, _id: u32) -> Result<(), ezeyes_core::Error> {
-            Err(ezeyes_core::Error::Unsupported)
-        }
-    }
-    let engine = Engine::new(Unsupported, SystemClock, 256).ok()?;
-    Some(thread::spawn(move || worker::run(engine, rx, evt_tx)))
 }

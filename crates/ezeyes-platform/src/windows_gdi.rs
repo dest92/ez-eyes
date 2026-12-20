@@ -7,13 +7,16 @@ use std::ffi::c_void;
 use std::mem::size_of;
 
 use ezeyes_core::Error;
-use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, LPARAM, RECT, WAIT_OBJECT_0};
 use windows::Win32::Graphics::Gdi::{
     CreateDCW, DeleteDC, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
 };
+use windows::Win32::System::Threading::{
+    CreateEventW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SetEvent, WaitForSingleObject,
+};
 use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
 use windows::Win32::UI::ColorSystem::{GetDeviceGammaRamp, SetDeviceGammaRamp};
-use windows::core::{BOOL, PCWSTR};
+use windows::core::{BOOL, PCWSTR, w};
 
 /// Fixed Win32 GDI gamma ramp layout: 3 channels x 256 `u16` entries (1536 bytes).
 pub(crate) const GDI_RAMP_LEN: usize = 256;
@@ -121,4 +124,57 @@ pub fn local_utc_offset_secs() -> i32 {
         _ => info.Bias,
     };
     bias_mins.saturating_neg().saturating_mul(60)
+}
+
+const FOCUS_EVENT_NAME: PCWSTR = w!("Local\\ezeyes-focus-event");
+
+/// Named Win32 auto-reset event used to wake the running instance to open/focus settings.
+/// Chosen over a TCP port to avoid port collisions, firewall prompts, and leftover files.
+pub struct FocusEvent(HANDLE);
+
+// SAFETY: Win32 event `HANDLE` is a kernel object safe to transfer and wait on across threads.
+unsafe impl Send for FocusEvent {}
+
+impl FocusEvent {
+    /// Creates (or opens) the session-local focus event.
+    #[must_use]
+    pub fn create() -> Option<Self> {
+        // SAFETY: `FOCUS_EVENT_NAME` is a valid static null-terminated UTF-16 string.
+        let handle = unsafe { CreateEventW(None, false, false, FOCUS_EVENT_NAME) }.ok()?;
+        if handle.is_invalid() {
+            None
+        } else {
+            Some(Self(handle))
+        }
+    }
+
+    /// Blocks until another instance signals the event. Returns `false` if waiting fails.
+    #[must_use]
+    pub fn wait(&self) -> bool {
+        // SAFETY: `self.0` is a valid event handle owned until `Drop`.
+        unsafe { WaitForSingleObject(self.0, INFINITE) == WAIT_OBJECT_0 }
+    }
+}
+
+impl Drop for FocusEvent {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            // SAFETY: `self.0` was returned by `CreateEventW` and is closed once here.
+            let _ = unsafe { CloseHandle(self.0) };
+        }
+    }
+}
+
+/// Signals an already-running instance on Windows to open/focus its settings window.
+#[must_use]
+pub fn signal_focus_window() -> bool {
+    // SAFETY: `FOCUS_EVENT_NAME` is a valid static null-terminated UTF-16 string.
+    let Ok(handle) = (unsafe { OpenEventW(EVENT_MODIFY_STATE, false, FOCUS_EVENT_NAME) }) else {
+        return false;
+    };
+    // SAFETY: `handle` is valid and closed immediately after signaling.
+    let ok = unsafe { SetEvent(handle) }.is_ok();
+    // SAFETY: `handle` was returned by `OpenEventW` and is not used afterward.
+    let _ = unsafe { CloseHandle(handle) };
+    ok
 }

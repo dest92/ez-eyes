@@ -59,6 +59,7 @@ See [docs/research/platform-apis.md](docs/research/platform-apis.md) for OS API 
 ```sh
 cargo build --release -p ezeyes
 ./target/release/ezeyes
+./target/release/ezeyes --reset   # restore identity gamma ramps after a forced kill
 ```
 
 ## Develop

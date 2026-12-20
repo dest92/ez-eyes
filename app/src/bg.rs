@@ -1,12 +1,12 @@
 //! Lightweight background bridges for debounce, writer events, and schedule ticks.
 
 use ezeyes::ui::{DEBOUNCE, Msg, local_secs_at};
-use ezeyes::worker::WriterEvent;
-use ezeyes_core::Clock;
+use ezeyes::worker::{self, WriterEvent};
+use ezeyes_core::{Clock, Engine};
 use iced::futures::channel::mpsc as async_mpsc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Wall-clock time source backed by `SystemTime`.
@@ -135,4 +135,52 @@ pub fn spawn_schedule_ticker(stop: Arc<AtomicBool>, mut tx: async_mpsc::Sender<M
             }
         }
     });
+}
+
+/// Waits on the OS focus event (zero idle CPU) and emits `Msg::TrayOpenSettings`.
+pub fn spawn_focus_listener(stop: Arc<AtomicBool>, mut tx: async_mpsc::Sender<Msg>) {
+    let Some(event) = ezeyes_platform::FocusEvent::create() else {
+        return;
+    };
+    let _ = thread::spawn(move || {
+        while !stop.load(Ordering::Acquire) {
+            if !event.wait() || stop.load(Ordering::Acquire) {
+                break;
+            }
+            if tx.try_send(Msg::TrayOpenSettings).is_err() {
+                break;
+            }
+        }
+    });
+}
+
+#[cfg(target_os = "windows")]
+pub fn spawn_writer(
+    rx: worker::WriterRx,
+    evt_tx: mpsc::SyncSender<WriterEvent>,
+) -> Option<JoinHandle<()>> {
+    let backend = ezeyes_platform::WindowsGamma::new();
+    let engine = Engine::new(backend, SystemClock, 256).ok()?;
+    Some(thread::spawn(move || worker::run(engine, rx, evt_tx)))
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn spawn_writer(
+    rx: worker::WriterRx,
+    evt_tx: mpsc::SyncSender<WriterEvent>,
+) -> Option<JoinHandle<()>> {
+    struct Unsupported;
+    impl ezeyes_core::Gamma for Unsupported {
+        fn displays(&mut self) -> Result<Vec<u32>, ezeyes_core::Error> {
+            Err(ezeyes_core::Error::Unsupported)
+        }
+        fn apply(&mut self, _id: u32, _ramp: &ezeyes_core::Ramp) -> Result<(), ezeyes_core::Error> {
+            Err(ezeyes_core::Error::Unsupported)
+        }
+        fn restore(&mut self, _id: u32) -> Result<(), ezeyes_core::Error> {
+            Err(ezeyes_core::Error::Unsupported)
+        }
+    }
+    let engine = Engine::new(Unsupported, SystemClock, 256).ok()?;
+    Some(thread::spawn(move || worker::run(engine, rx, evt_tx)))
 }

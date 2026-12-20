@@ -13,8 +13,16 @@ fn binary_starts() -> std::io::Result<()> {
 #[ignore = "needs display"]
 fn single_instance_blocks_second_process() {
     // Run manually on Windows with an active desktop session:
-    // 1. Launch `ezeyes` and confirm tray icon appears.
-    // 2. Launch a second `ezeyes` and confirm it exits 0 without a second tray icon.
+    // 1. Launch `ezeyes` and confirm settings window and tray icon appear.
+    // 2. Close the settings window (process stays alive in tray).
+    // 3. Launch a second `ezeyes` and confirm it exits 0 and reopens/focuses settings.
+}
+
+#[test]
+#[ignore = "needs display"]
+fn second_launch_ipc_focuses_window() {
+    // Run manually on Windows:
+    // Verify `Local\ezeyes-focus-event` wakes the first instance when a second instance launches.
 }
 
 #[test]
