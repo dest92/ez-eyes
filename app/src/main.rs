@@ -42,7 +42,7 @@ struct App {
     debouncer: Arc<Debouncer>,
     stop_flag: Arc<AtomicBool>,
     #[cfg(target_os = "windows")]
-    _tray: Option<tray::Tray>,
+    tray: Option<tray::Tray>,
     bridge: MsgBridge,
 }
 
@@ -134,7 +134,7 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
     bg::spawn_focus_listener(Arc::clone(&stop_flag), msg_tx.clone());
 
     #[cfg(target_os = "windows")]
-    let tray_handle = match tray::Tray::init(msg_tx) {
+    let tray_handle = match tray::Tray::init(msg_tx, !ui_state.config.enabled) {
         Ok(t) => Some(t),
         Err(msg) => {
             ui_state.error = Some(msg);
@@ -162,7 +162,7 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
             debouncer,
             stop_flag,
             #[cfg(target_os = "windows")]
-            _tray: tray_handle,
+            tray: tray_handle,
             bridge: MsgBridge(Arc::new(Mutex::new(Some(msg_rx)))),
         },
         initial_task,
@@ -176,6 +176,10 @@ fn update(app: &mut App, msg: Msg) -> Task<Msg> {
         return window::gain_focus(id);
     }
     let cmds = ui::update(&mut app.ui, msg);
+    #[cfg(target_os = "windows")]
+    if let Some(t) = &mut app.tray {
+        t.set_paused(!app.ui.config.enabled);
+    }
     let tasks = cmds.iter().map(|cmd| run_cmd(app, cmd)).collect::<Vec<_>>();
     Task::batch(tasks)
 }
@@ -235,12 +239,8 @@ fn open_settings(app: &mut App) -> Task<Msg> {
     if let Some(id) = app.window_id {
         return window::gain_focus(id);
     }
-    let icon = window::icon::from_rgba(
-        ui::icon::app_icon_rgba(!app.ui.config.enabled),
-        ui::icon::ICON_SIZE,
-        ui::icon::ICON_SIZE,
-    )
-    .ok();
+    let icon_rgba = ui::icon::app_icon_rgba(!app.ui.config.enabled);
+    let icon = window::icon::from_rgba(icon_rgba, ui::icon::ICON_SIZE, ui::icon::ICON_SIZE).ok();
     let (id, task) = window::open(window::Settings {
         size: ui_view::WINDOW_SIZE,
         resizable: false,

@@ -58,17 +58,29 @@ fn embedded_rgba_sizes_and_distinct_states() {
     );
 
     let has_amber = |rgba: &[u8]| {
-        rgba.chunks_exact(4)
-            .any(|p| p.get(3).copied().unwrap_or(0) > 128 && p.first().copied().unwrap_or(0) > 200 && p.get(1).copied().unwrap_or(0) > 140)
+        rgba.as_chunks::<4>()
+            .0
+            .iter()
+            .any(|&[r, g, _, a]| a > 128 && r > 200 && g > 140)
     };
-    assert!(has_amber(&active), "active icon should contain warm amber sun pixels");
-    assert!(!has_amber(&paused), "paused icon must have zero amber fill pixels");
+    assert!(
+        has_amber(&active),
+        "active icon should contain warm amber sun pixels"
+    );
+    assert!(
+        !has_amber(&paused),
+        "paused icon must have zero amber fill pixels"
+    );
 }
 
 #[test]
 fn ico_contains_expected_sizes() {
     assert_eq!(read_u16_le(ICO_BYTES, 0), Some(0), "ICO reserved must be 0");
-    assert_eq!(read_u16_le(ICO_BYTES, 2), Some(1), "ICO type must be 1 (icon)");
+    assert_eq!(
+        read_u16_le(ICO_BYTES, 2),
+        Some(1),
+        "ICO type must be 1 (icon)"
+    );
     let count = read_u16_le(ICO_BYTES, 4).unwrap_or(0);
     assert_eq!(usize::from(count), EXPECTED_SIZES.len());
 
@@ -77,8 +89,16 @@ fn ico_contains_expected_sizes() {
         let entry_offset = 6 + i * 16;
         let width_byte = ICO_BYTES.get(entry_offset).copied().unwrap_or(0);
         let height_byte = ICO_BYTES.get(entry_offset + 1).copied().unwrap_or(0);
-        let declared_w = if width_byte == 0 { 256 } else { u32::from(width_byte) };
-        let declared_h = if height_byte == 0 { 256 } else { u32::from(height_byte) };
+        let declared_w = if width_byte == 0 {
+            256
+        } else {
+            u32::from(width_byte)
+        };
+        let declared_h = if height_byte == 0 {
+            256
+        } else {
+            u32::from(height_byte)
+        };
         assert_eq!(declared_w, declared_h, "ICO entry {i} must be square");
 
         let byte_size = read_u32_le(ICO_BYTES, entry_offset + 8).unwrap_or(0) as usize;

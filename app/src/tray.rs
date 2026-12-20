@@ -9,13 +9,17 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 /// Owned tray icon handle.
 pub struct Tray {
-    _icon: TrayIcon,
+    icon: TrayIcon,
+    paused: bool,
 }
 
 impl Tray {
     /// Creates the system tray icon with menu items for presets, pause/resume,
     /// open settings, and quit, registering a push-based event handler.
-    pub fn init(tx: iced::futures::channel::mpsc::Sender<Msg>) -> Result<Self, String> {
+    pub fn init(
+        tx: iced::futures::channel::mpsc::Sender<Msg>,
+        paused: bool,
+    ) -> Result<Self, String> {
         let menu = Menu::new();
         let day = MenuItem::new("Day (6500 K)", true, None);
         let evening = MenuItem::new("Evening (3500 K)", true, None);
@@ -49,7 +53,7 @@ impl Tray {
         menu.append_items(&items)
             .map_err(|err| format!("tray menu error: {err}"))?;
 
-        let icon = build_icon(false).map_err(|err| format!("tray icon error: {err}"))?;
+        let icon = build_icon(paused).map_err(|err| format!("tray icon error: {err}"))?;
         let tray_icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip("ezeyes")
@@ -67,7 +71,21 @@ impl Tray {
             }
         })));
 
-        Ok(Self { _icon: tray_icon })
+        Ok(Self {
+            icon: tray_icon,
+            paused,
+        })
+    }
+
+    /// Updates the tray icon between active and paused visual variants.
+    pub fn set_paused(&mut self, paused: bool) {
+        if self.paused == paused {
+            return;
+        }
+        if let Ok(icon) = build_icon(paused) {
+            let _ = self.icon.set_icon(Some(icon));
+            self.paused = paused;
+        }
     }
 }
 
