@@ -28,8 +28,16 @@ pub fn active_preset_name(tone: Tone) -> Option<&'static str> {
 /// Formats the preset label for `tone` and appends the source when driven by the schedule.
 #[must_use]
 pub fn preset_label(tone: Tone, follow_schedule: bool) -> String {
-    let base = active_preset_name(tone).unwrap_or("Custom");
-    if follow_schedule {
+    preset_label_with_state(tone, follow_schedule, false)
+}
+
+/// Formats the preset label from the target tone, reflecting limited or scheduled state.
+#[must_use]
+pub fn preset_label_with_state(target: Tone, follow_schedule: bool, limited: bool) -> String {
+    let base = active_preset_name(target).unwrap_or("Custom");
+    if limited {
+        format!("{base} · limited")
+    } else if follow_schedule {
         format!("{base} · scheduled")
     } else {
         base.to_string()

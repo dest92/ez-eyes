@@ -41,12 +41,13 @@ pub fn view_model(state: &State) -> ViewModel {
     } else {
         "unavailable"
     };
-    let tone = state
-        .confirmed
-        .or(state.pending)
-        .unwrap_or_else(|| state.draft_tone());
-    let active_chip = labels::active_preset_name(state.draft_tone());
-    let selected_label = labels::preset_label(tone, state.follow_schedule && state.config.enabled);
+    let target = state.draft_tone();
+    let active_chip = labels::active_preset_name(target);
+    let selected_label = labels::preset_label_with_state(
+        target,
+        state.follow_schedule && state.config.enabled,
+        state.limited,
+    );
     let schedule_line = labels::schedule_status(state);
     let pct = |b: f32| (b * 100.0).round().clamp(0.0, 100.0) as u8;
     ViewModel {
