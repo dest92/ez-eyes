@@ -7,7 +7,7 @@ alias file-size := size-check
 default:
     @just --list
 
-init: check deterministic size-check architecture
+init: check deterministic size-check architecture spec-names
 
 fmt:
     cargo fmt --all
@@ -42,7 +42,10 @@ just-recipes:
 line-endings:
     {{python}} scripts/check.py line-endings
 
+spec-names:
+    {{python}} scripts/check.py spec-names
+
 deny:
     cargo deny --locked check
 
-check-all: fmt-check check lint deterministic size-check architecture just-recipes line-endings deny
+check-all: fmt-check check lint deterministic size-check architecture just-recipes line-endings spec-names deny

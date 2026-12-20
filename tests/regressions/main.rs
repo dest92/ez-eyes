@@ -2,6 +2,11 @@
 //! Register new modules below, keeping them sorted. See README.md.
 
 mod q0003_contract_rejects_mismatched_channels;
+mod q0008_schedule_uses_local_offset;
+mod q0009_ui_never_blocks_on_worker;
+mod q0010_launch_opens_settings;
+mod q0011_second_launch_focuses_window;
+mod q0012_reset_applies_identity;
 mod t0000_restore_after_failed_apply;
 mod t0001_max_display_id;
 mod t0002_clock_overflow;
