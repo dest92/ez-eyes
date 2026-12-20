@@ -47,15 +47,16 @@ impl Tray {
             &quit,
         ];
         menu.append_items(&items)
-            .map_err(|err| format!("tray menu error: {err}"))?;
+            .map_err(|_| ezeyes::messages::Notice::TrayFailed.text().to_string())?;
 
-        let icon = build_icon(false).map_err(|err| format!("tray icon error: {err}"))?;
+        let icon = build_icon(false)
+            .map_err(|_| ezeyes::messages::Notice::TrayFailed.text().to_string())?;
         let tray_icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip("ezeyes")
             .with_icon(icon)
             .build()
-            .map_err(|err| format!("tray build error: {err}"))?;
+            .map_err(|_| ezeyes::messages::Notice::TrayFailed.text().to_string())?;
 
         let map = Arc::clone(&actions);
         let sender = std::sync::Mutex::new(tx);

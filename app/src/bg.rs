@@ -75,9 +75,15 @@ pub fn spawn_writer_bridge(evt_rx: mpsc::Receiver<WriterEvent>, mut tx: async_mp
     let _ = thread::spawn(move || {
         while let Ok(evt) = evt_rx.recv() {
             let msg = match evt {
-                WriterEvent::Applied { tone, generation } => {
-                    Msg::WriterApplied { tone, generation }
-                }
+                WriterEvent::Applied {
+                    tone,
+                    generation,
+                    limited,
+                } => Msg::WriterApplied {
+                    tone,
+                    generation,
+                    limited,
+                },
                 WriterEvent::Restored => Msg::WriterRestored,
                 WriterEvent::Failed { message } => Msg::WriterFailed { message },
             };

@@ -16,6 +16,8 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
 use windows::Win32::UI::ColorSystem::{GetDeviceGammaRamp, SetDeviceGammaRamp};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows::core::{BOOL, PCWSTR, w};
 
 /// Fixed Win32 GDI gamma ramp layout: 3 channels x 256 `u16` entries (1536 bytes).
@@ -177,4 +179,25 @@ pub fn signal_focus_window() -> bool {
     // SAFETY: `handle` was returned by `OpenEventW` and is not used afterward.
     let _ = unsafe { CloseHandle(handle) };
     ok
+}
+
+/// Launches an elevated `reg.exe` command via UAC (`runas`) to enable full gamma range.
+/// Never modifies HKLM silently; the user explicitly approves or cancels the UAC prompt.
+///
+/// # Errors
+/// Returns [`Error::Unsupported`] if elevation is cancelled or fails to launch.
+pub fn unlock_gamma_range() -> Result<(), Error> {
+    let verb = w!("runas");
+    let file = w!("reg.exe");
+    let params = w!(
+        "add \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ICM\" /v GdiIccGammaRange /t REG_DWORD /d 256 /f"
+    );
+    // SAFETY: all strings are static null-terminated UTF-16 literals valid for the call.
+    let result = unsafe { ShellExecuteW(None, verb, file, params, PCWSTR::null(), SW_HIDE) };
+    // Per Win32 docs, ShellExecuteW returns a value > 32 on success.
+    if (result.0 as usize) > 32 {
+        Ok(())
+    } else {
+        Err(Error::Unsupported)
+    }
 }

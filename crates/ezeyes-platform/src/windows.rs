@@ -6,15 +6,15 @@ use ezeyes_core::{Error, Gamma, Ramp};
 
 use crate::windows_gdi::{self, GDI_RAMP_LEN, RawRamp};
 
-struct DisplayState {
-    device: String,
+pub(crate) struct DisplayState {
+    pub(crate) device: String,
     original: Option<RawRamp>,
 }
 
 /// Windows SDR gamma backend backed by Win32 GDI `SetDeviceGammaRamp`.
 #[derive(Default)]
 pub struct WindowsGamma {
-    displays: BTreeMap<u32, DisplayState>,
+    pub(crate) displays: BTreeMap<u32, DisplayState>,
     next_id: u32,
 }
 
@@ -36,7 +36,7 @@ impl Drop for WindowsGamma {
     }
 }
 
-fn ramp_to_raw(ramp: &Ramp) -> Result<RawRamp, Error> {
+pub(crate) fn ramp_to_raw(ramp: &Ramp) -> Result<RawRamp, Error> {
     if [ramp.r().len(), ramp.g().len(), ramp.b().len()] != [GDI_RAMP_LEN; 3] {
         return Err(Error::BadRamp);
     }

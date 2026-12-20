@@ -1,5 +1,6 @@
 //! Declarative Iced presentation for the settings window using `ui::theme` tokens.
 
+use crate::messages::Notice;
 use crate::ui::theme::{self, Variant};
 use crate::ui::{Msg, State, view_model};
 use ezeyes_core::Preset;
@@ -18,9 +19,9 @@ pub fn settings_view(state: &State) -> Element<'_, Msg> {
     let toggle = row![
         toggler(vm.enabled)
             .label(if vm.enabled {
-                "Filter on"
+                Notice::FilterOn.text()
             } else {
-                "Filter paused"
+                Notice::FilterPaused.text()
             })
             .on_toggle(Msg::SetEnabled)
             .style(move |_theme, status| theme::toggle_style(variant, status)),
@@ -44,9 +45,13 @@ pub fn settings_view(state: &State) -> Element<'_, Msg> {
     .padding(theme::SPACE_LG)
     .width(Length::Fill);
 
+    if let Some(footer) = limited_notice(variant, vm.limited, vm.unlock_notice) {
+        content = content.push(footer);
+    }
+
     if let Some(err) = vm.error {
         content = content.push(
-            text(format!("Error: {err}"))
+            text(err)
                 .size(theme::TYPE_SCALE.caption)
                 .color(tokens.danger),
         );
@@ -58,11 +63,49 @@ pub fn settings_view(state: &State) -> Element<'_, Msg> {
         .into()
 }
 
+fn limited_notice(
+    variant: Variant,
+    limited: bool,
+    unlock_notice: Option<String>,
+) -> Option<Element<'static, Msg>> {
+    let tokens = theme::tokens(variant);
+    if let Some(note) = unlock_notice {
+        return Some(
+            text(note)
+                .size(theme::TYPE_SCALE.caption)
+                .color(tokens.text_muted)
+                .into(),
+        );
+    }
+    if !limited {
+        return None;
+    }
+    let unlock_btn = button(
+        text(Notice::UnlockAction.text())
+            .size(theme::TYPE_SCALE.caption)
+            .color(tokens.accent_warm),
+    )
+    .padding([theme::SPACE_XS, theme::SPACE_SM])
+    .style(move |_theme, status| theme::preset_chip_style(variant, false, status))
+    .on_press(Msg::UnlockFullRange);
+    Some(
+        row![
+            text(Notice::WindowsLimited.text())
+                .size(theme::TYPE_SCALE.caption)
+                .color(tokens.text_muted),
+            unlock_btn,
+        ]
+        .spacing(theme::SPACE_XS)
+        .align_y(Alignment::Center)
+        .into(),
+    )
+}
+
 fn header_section(variant: Variant, vm: &crate::ui::ViewModel) -> Element<'static, Msg> {
     let tokens = theme::tokens(variant);
     let confirmed_text = match (vm.confirmed_kelvin, vm.confirmed_brightness_pct) {
         (Some(k), Some(b)) => format!("Applied: {k} K · {b}%"),
-        _ => "Applied: original display".to_string(),
+        _ => Notice::AppliedOriginal.text().to_string(),
     };
     column![
         text("ezeyes")

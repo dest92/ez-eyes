@@ -1,6 +1,7 @@
 //! Pure Elm presentation state machine, messages, commands, and view model.
 
 use crate::config::Config;
+use crate::messages::Notice;
 use crate::ui::labels;
 use ezeyes_core::{Preset, Tone};
 use std::time::Duration;
@@ -10,6 +11,10 @@ pub const DEBOUNCE: Duration = Duration::from_millis(40);
 
 /// Pure UI state updated only through [`update`].
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent flat UI flags for Elm presentation state"
+)]
 pub struct State {
     pub config: Config,
     pub selected: Preset,
@@ -19,6 +24,8 @@ pub struct State {
     pub last_local_secs: Option<u32>,
     pub confirmed: Option<Tone>,
     pub pending: Option<Tone>,
+    pub limited: bool,
+    pub unlock_notice: Option<String>,
     pub preview_dirty: bool,
     pub generation: u64,
     pub confirmed_generation: u64,
@@ -39,6 +46,8 @@ impl State {
             last_local_secs: None,
             confirmed: None,
             pending: None,
+            limited: false,
+            unlock_notice: None,
             preview_dirty: false,
             generation: 0,
             confirmed_generation: 0,
@@ -69,10 +78,20 @@ pub enum Msg {
     DebounceFired,
     SliderReleased,
     SetEnabled(bool),
-    ScheduleTick { local_secs: u32 },
-    WriterApplied { tone: Tone, generation: u64 },
+    ScheduleTick {
+        local_secs: u32,
+    },
+    WriterApplied {
+        tone: Tone,
+        generation: u64,
+        limited: bool,
+    },
     WriterRestored,
-    WriterFailed { message: String },
+    WriterFailed {
+        message: String,
+    },
+    UnlockFullRange,
+    UnlockResult(Result<(), String>),
     TrayOpenSettings,
     TrayPreset(Preset),
     TrayTogglePause,
@@ -92,25 +111,10 @@ pub enum Cmd {
     SchedulePreview,
     CancelPreview,
     SaveConfig,
+    UnlockFullRange,
     OpenWindow,
     CloseWindow,
     Quit,
-}
-
-/// Normalized, environment-free snapshot of UI state for views and `insta` tests.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ViewModel {
-    pub enabled: bool,
-    pub status: &'static str,
-    pub selected_label: String,
-    pub active_chip: Option<&'static str>,
-    pub schedule_line: String,
-    pub draft_kelvin: u16,
-    pub draft_brightness_pct: u8,
-    pub confirmed_kelvin: Option<u16>,
-    pub confirmed_brightness_pct: Option<u8>,
-    pub error: Option<String>,
-    pub window_open: bool,
 }
 
 /// Pure Elm state transition.
@@ -124,17 +128,14 @@ pub fn update(state: &mut State, msg: Msg) -> Vec<Cmd> {
         Msg::SetEnabled(enabled) => set_enabled(state, enabled),
         Msg::TrayTogglePause => set_enabled(state, !state.config.enabled),
         Msg::ScheduleTick { local_secs } => apply_schedule_tick(state, local_secs),
-        Msg::WriterApplied { tone, generation } => {
-            if generation >= state.confirmed_generation {
-                state.confirmed_generation = generation;
-                state.confirmed = Some(tone);
-                state.pending = None;
-                state.error = None;
-            }
-            Vec::new()
-        }
+        Msg::WriterApplied {
+            tone,
+            generation,
+            limited,
+        } => on_writer_applied(state, tone, generation, limited),
         Msg::WriterRestored => {
             state.confirmed = None;
+            state.limited = false;
             state.pending = None;
             state.error = None;
             Vec::new()
@@ -144,6 +145,8 @@ pub fn update(state: &mut State, msg: Msg) -> Vec<Cmd> {
             state.error = Some(message);
             Vec::new()
         }
+        Msg::UnlockFullRange => vec![Cmd::UnlockFullRange],
+        Msg::UnlockResult(res) => on_unlock_result(state, res),
         Msg::TrayOpenSettings => {
             if state.window_open {
                 Vec::new()
@@ -160,46 +163,25 @@ pub fn update(state: &mut State, msg: Msg) -> Vec<Cmd> {
     }
 }
 
-/// Builds a normalized [`ViewModel`] from the current [`State`].
-#[must_use]
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "brightness is validated to 0.15..=1.00 before scaling to 0..=100"
-)]
-pub fn view_model(state: &State) -> ViewModel {
-    let status = if state.error.is_some() {
-        "failed"
-    } else if !state.config.enabled {
-        "paused"
-    } else if state.pending.is_some() {
-        "pending"
-    } else if state.confirmed.is_some() {
-        "applied"
-    } else {
-        "unavailable"
-    };
-    let tone = state
-        .confirmed
-        .or(state.pending)
-        .unwrap_or_else(|| state.draft_tone());
-    let active_chip = labels::active_preset_name(state.draft_tone());
-    let selected_label = labels::preset_label(tone, state.follow_schedule && state.config.enabled);
-    let schedule_line = labels::schedule_status(state);
-    let pct = |b: f32| (b * 100.0).round().clamp(0.0, 100.0) as u8;
-    ViewModel {
-        enabled: state.config.enabled,
-        status,
-        selected_label,
-        active_chip,
-        schedule_line,
-        draft_kelvin: state.draft_kelvin,
-        draft_brightness_pct: pct(state.draft_brightness),
-        confirmed_kelvin: state.confirmed.map(Tone::kelvin),
-        confirmed_brightness_pct: state.confirmed.map(|t| pct(t.brightness())),
-        error: state.error.clone(),
-        window_open: state.window_open,
+fn on_writer_applied(state: &mut State, tone: Tone, generation: u64, limited: bool) -> Vec<Cmd> {
+    if generation >= state.confirmed_generation {
+        state.confirmed_generation = generation;
+        state.confirmed = Some(tone);
+        state.limited = limited;
+        state.pending = None;
+        state.error = None;
     }
+    Vec::new()
+}
+
+fn on_unlock_result(state: &mut State, res: Result<(), String>) -> Vec<Cmd> {
+    match res {
+        Ok(()) => {
+            state.unlock_notice = Some(Notice::UnlockEnabled.text().to_string());
+        }
+        Err(msg) => state.error = Some(msg),
+    }
+    Vec::new()
 }
 
 fn commit_tone(state: &mut State, tone: Tone) -> Vec<Cmd> {
