@@ -176,12 +176,14 @@ Short, plain, verb-first. Keep status read-only and explicit:
 
 ---
 
-## 9. Tray Icon Specification
+## 9. App & Tray Icon Specification
 
-A single geometric glyph legible at **16, 20, 24, and 32 px** (Windows taskbar & DPI scaling). Zero gradients, zero fine details below `2 px` stroke width.
+Source of truth: [assets/icon.svg](../assets/icon.svg) (active) and [assets/icon-paused.svg](../assets/icon-paused.svg) (paused). Generated deterministically into PNGs (`16, 20, 24, 32, 48, 64, 256` px), multi-size [assets/icon.ico](../assets/icon.ico), and embedded `32×32` raw RGBA buffers by [scripts/gen_icon.py](../scripts/gen_icon.py).
 
-- **Canvas:** Square, centered glyph occupying ~75–80% of the icon bounds with safe padding.
-- **Shape:** Simple **sun/horizon circle** or **crescent-over-horizon** silhouette with clear negative space.
-  - **`On` state:** Solid warm amber circle (`#D99A4E`, matching dark `accent`) with a subtle `1.5 px` warm-charcoal inner horizon cut or crisp outer contrast ring so it reads on both light and dark Windows taskbars.
-  - **`Paused` state:** Hollow ring (outline only, `>= 2 px` stroke) in muted taupe (`#B5A492`) with a diagonal slash (`45°`) so `On` vs `Paused` is unmistakable by **shape and fill alone**, even in grayscale or for CVD users.
+- **Motif justification — Setting Sun in a Soft Eye:** Combines `ezeyes`'s two core concepts in one calm geometric silhouette: an **almond eye** enclosing a **warm amber sun** setting behind a horizontal horizon line. Compared to a plain circle, it is immediately distinctive in Alt-Tab, Explorer, and the system tray while remaining bold and legible at `16 px`.
+- **Light & dark taskbar contrast:** A rounded-square warm-charcoal badge (`#1E1A16`, matching dark `surface`) separates cleanly from light taskbars; a crisp muted-taupe rim (`#B5A492`) and bright amber sun (`#D99A4E` with `#E5A95C` upper dome highlight) separate cleanly from dark taskbars. Zero pure white, zero pure black, zero saturated blue.
+- **Small-size legibility:** Bold flat strokes (no fine details or hairlines), ~78% eye width inside safe padding, crisp 4×4 supersampled anti-aliasing across `16, 20, 24, 32, 48, 64, 256 px`.
+- **State variants (CVD- & grayscale-safe):**
+  - **`On` state:** Filled `#1E1A16` rounded badge, warm amber sun (`#D99A4E` / `#E5A95C` crown) nestled inside a warm-cream (`#E8DDD0`) eye aperture above a calm horizon cut.
+  - **`Paused` state:** Outlined `#1E1A16` backing with thick `#B5A492` hollow ring/eye silhouette and a **45° diagonal slash** (`#B5A492` with charcoal halo) — zero amber fill, unmistakable by **shape and fill alone**.
 - **Tooltip text:** Matches tray status line (`ezeyes: On — 2700 K, 40%` or `ezeyes: Paused`).
