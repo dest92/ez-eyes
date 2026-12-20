@@ -28,10 +28,10 @@ A lightweight, cross-platform blue-light filter written in Rust (edition 2024) a
 
 ## How it works
 
-- **Color.** Each Kelvin value maps to red/green/blue multipliers from the CIE 1931 blackbody table used by [Redshift](https://github.com/jonls/redshift/blob/master/src/colorramp.c). 6500 K is an exact no-op.
+- **Color.** Each Kelvin value maps to red/green/blue multipliers from the CIE 1931 blackbody table used by [Redshift](https://github.com/jonls/redshift/blob/master/src/colorramp.c). 6500 K at 100% brightness is an exact no-op.
 - **Brightness.** Dimming is applied together with warmth: a warm screen at full brightness still stimulates the circadian system.
 - **Transitions.** Changes are interpolated in mireds (1,000,000 / K), which the eye perceives as even steps, with smooth easing on a schedule.
-- **Safety.** One writer owns the display gamma, captures the original ramps first, and restores them on quit or crash.
+- **Safety.** One writer owns the display gamma, captures the original ramps first, and restores them on quit or panic.
 
 ## Research
 
