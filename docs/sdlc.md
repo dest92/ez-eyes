@@ -9,7 +9,7 @@
 4. **TDD.** Write one failing test per acceptance criterion first (red), implement the smallest complete solution and refactor with green tests. Apply the [mandatory regression rule](../AGENTS.md#hard-constraints) to bugs and findings using the [regression template](../tests/regressions/README.md).
 5. **Local verification.** Run `just fmt`, `just check-all` and task-specific checks. Fix recoverable failures, rerun gates and record actual commands, outcomes and environment.
 6. **Review before push.** No branch is pushed before review: the Reviewer checks the diff against the spec and QA reproduces acceptance and regression evidence. Persist reports under [docs/qa/](qa/) and return findings to the Implementer.
-7. **Push + merge.** Push only after a PASS review. The Orchestrator integrates when the definition of Done is met and integration is authorized. Use atomic [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): validate presets`, `fix(platform): restore captured ramp`).
+7. **Merge + push.** Only after a PASS review, the Orchestrator merges the branch into `main` and pushes `main` (no pull requests). Use atomic [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): validate presets`, `fix(platform): restore captured ramp`).
 
 ## State and continuity
 
