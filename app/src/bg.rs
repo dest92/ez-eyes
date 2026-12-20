@@ -7,17 +7,38 @@ use ezeyes_core::{Clock, Engine};
 use iced::Executor;
 use iced::futures::channel::mpsc as async_mpsc;
 use iced::futures::executor::{self, ThreadPool, ThreadPoolBuilder};
+use iced::futures::{Stream, stream};
 use std::future::Future;
 use std::hash::{Hash, Hasher};
 use std::io;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
+use std::task::Poll;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// Single-shot receiver handoff into the Iced message bridge subscription.
+/// Shared receiver for the Iced message bridge subscription.
+/// Never `.take()`n, so restarting the subscription never drops future messages.
 #[derive(Clone)]
-pub struct MsgBridge(pub Arc<Mutex<Option<async_mpsc::Receiver<Msg>>>>);
+pub struct MsgBridge(pub Arc<Mutex<async_mpsc::Receiver<Msg>>>);
+
+impl MsgBridge {
+    /// Returns a stream polling the shared receiver without consuming it.
+    pub fn stream(&self) -> impl Stream<Item = Msg> + use<> {
+        let rx = Arc::clone(&self.0);
+        stream::unfold(rx, |rx| async move {
+            let msg = iced::futures::future::poll_fn(|cx| {
+                let Ok(mut guard) = rx.lock() else {
+                    return Poll::Ready(None);
+                };
+                Pin::new(&mut *guard).as_mut().poll_next(cx)
+            })
+            .await?;
+            Some((msg, rx))
+        })
+    }
+}
 
 impl Hash for MsgBridge {
     fn hash<H: Hasher>(&self, state: &mut H) {
@@ -31,6 +52,16 @@ pub const BG_STACK_SIZE: usize = 128 * 1024;
 const TINY_STACK_SIZE: usize = 64 * 1024;
 /// Interval between automatic schedule checks while idle.
 const SCHEDULE_INTERVAL: Duration = Duration::from_secs(30);
+
+/// Installs a chained panic hook that signals priority gamma restoration.
+pub fn install_panic_hook(writer: worker::WriterHandle) {
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        writer.trigger_panic_shutdown();
+        eprintln!("ezeyes panic (gamma restore signaled): {info}");
+        prev(info);
+    }));
+}
 
 /// Single-thread Iced executor replacing the default per-CPU thread pool.
 pub struct SmallExecutor(ThreadPool);

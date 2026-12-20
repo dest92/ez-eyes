@@ -30,6 +30,7 @@ mod q0035_sec_focus_rate_limit;
 mod q0036_sec_single_instance_scoped;
 mod q0037_sec_cli_strict_and_reset_guard;
 mod q0038_sec_deny_policy_allows_reviewed;
+mod q0042_tray_reopens_after_close;
 mod t0000_restore_after_failed_apply;
 mod t0001_max_display_id;
 mod t0002_clock_overflow;

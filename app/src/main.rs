@@ -15,12 +15,18 @@ use ezeyes::ui::theme::{self, Variant};
 use ezeyes::ui::{self, Cmd, Msg, State, view as ui_view};
 use ezeyes::worker::WriterHandle;
 use iced::futures::channel::mpsc as async_mpsc;
-use iced::futures::stream;
 use iced::{Element, Subscription, Task, window};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
+
+#[derive(Debug, Clone)]
+enum AppMsg {
+    Ui(Msg),
+    CloseReq(window::Id),
+    Closed(window::Id),
+}
 
 struct App {
     ui: State,
@@ -108,13 +114,13 @@ fn load_initial_ui() -> (Option<PathBuf>, State) {
     (config_path, ui_state)
 }
 
-fn boot(open_on_start: bool) -> (App, Task<Msg>) {
+fn boot(open_on_start: bool) -> (App, Task<AppMsg>) {
     // Only the Windows tray path records an init error on the state.
     #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
     let (config_path, mut ui_state) = load_initial_ui();
     let (writer, writer_rx) = WriterHandle::new();
     let (evt_tx, evt_rx) = mpsc::sync_channel(64);
-    install_panic_hook(writer.clone());
+    bg::install_panic_hook(writer.clone());
     let writer_join = bg::spawn_writer(writer_rx, evt_tx);
     let (msg_tx, msg_rx) = async_mpsc::channel(64);
     let stop_flag = Arc::new(AtomicBool::new(false));
@@ -142,7 +148,7 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
     } else {
         ezeyes_platform::trim_working_set();
     }
-    let initial_task = Task::batch(initial_tasks);
+    let initial_task = Task::batch(initial_tasks).map(AppMsg::Ui);
 
     (
         App {
@@ -156,13 +162,33 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
             stop_flag,
             #[cfg(target_os = "windows")]
             tray: tray_handle,
-            bridge: MsgBridge(Arc::new(Mutex::new(Some(msg_rx)))),
+            bridge: MsgBridge(Arc::new(Mutex::new(msg_rx))),
         },
         initial_task,
     )
 }
 
-fn update(app: &mut App, msg: Msg) -> Task<Msg> {
+fn update(app: &mut App, msg: AppMsg) -> Task<AppMsg> {
+    match msg {
+        AppMsg::Ui(inner) => update_ui(app, inner).map(AppMsg::Ui),
+        AppMsg::CloseReq(id) if app.window_id == Some(id) => {
+            update_ui(app, Msg::WindowClosed).map(AppMsg::Ui)
+        }
+        AppMsg::CloseReq(_) => Task::none(),
+        AppMsg::Closed(id) => {
+            if app.window_id == Some(id) {
+                app.window_id = None;
+                app.ui.window_open = false;
+            }
+            if app.window_id.is_none() {
+                ezeyes_platform::trim_working_set();
+            }
+            Task::none()
+        }
+    }
+}
+
+fn update_ui(app: &mut App, msg: Msg) -> Task<Msg> {
     if matches!(msg, Msg::TrayOpenSettings)
         && let Some(id) = app.window_id
     {
@@ -255,39 +281,17 @@ fn shutdown_app(app: &mut App) -> Task<Msg> {
     iced::exit()
 }
 
-fn view(app: &App, _window: window::Id) -> Element<'_, Msg> {
-    ui_view::settings_view(&app.ui)
+fn view(app: &App, _window: window::Id) -> Element<'_, AppMsg> {
+    ui_view::settings_view(&app.ui).map(AppMsg::Ui)
 }
 
-fn subscription(app: &App) -> Subscription<Msg> {
-    let close = window::close_requests().map(|_| Msg::WindowClosed);
-    let closed = window::close_events().map(|_| {
-        ezeyes_platform::trim_working_set();
-        Msg::WindowClosed
-    });
-    let bridge = Subscription::run_with(app.bridge.clone(), |b| {
-        let taken = b.0.lock().ok().and_then(|mut g| g.take());
-        stream::unfold(taken, |mut opt| async move {
-            let msg = iced::futures::StreamExt::next(opt.as_mut()?).await?;
-            Some((msg, opt))
-        })
-    });
+fn subscription(app: &App) -> Subscription<AppMsg> {
+    let close = window::close_requests().map(AppMsg::CloseReq);
+    let closed = window::close_events().map(AppMsg::Closed);
+    let bridge = Subscription::run_with(app.bridge.clone(), MsgBridge::stream).map(AppMsg::Ui);
     if app.ui.is_animating() {
-        return Subscription::batch([
-            close,
-            closed,
-            bridge,
-            window::frames().map(|_| Msg::AnimTick { elapsed_ms: 16 }),
-        ]);
+        let frames = window::frames().map(|_| AppMsg::Ui(Msg::AnimTick { elapsed_ms: 16 }));
+        return Subscription::batch([close, closed, bridge, frames]);
     }
     Subscription::batch([close, closed, bridge])
-}
-
-fn install_panic_hook(writer: WriterHandle) {
-    let prev = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        writer.trigger_panic_shutdown();
-        eprintln!("ezeyes panic (gamma restore signaled): {info}");
-        prev(info);
-    }));
 }
