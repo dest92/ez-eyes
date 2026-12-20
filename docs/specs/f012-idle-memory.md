@@ -1,6 +1,6 @@
 # f012: Idle memory, thread count, and post-close footprint optimization
 
-Feature: [F012](../features.json) · Status: draft
+Feature: [F012](../features.json) · Status: approved
 
 ## User stories
 

@@ -12,7 +12,8 @@ use windows::Win32::Graphics::Gdi::{
     CreateDCW, DeleteDC, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
 };
 use windows::Win32::System::Threading::{
-    CreateEventW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SetEvent, WaitForSingleObject,
+    CreateEventW, EVENT_MODIFY_STATE, GetCurrentProcess, INFINITE, OpenEventW, SetEvent,
+    SetProcessWorkingSetSize, WaitForSingleObject,
 };
 use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
 use windows::Win32::UI::ColorSystem::{GetDeviceGammaRamp, SetDeviceGammaRamp};
@@ -199,5 +200,17 @@ pub fn unlock_gamma_range() -> Result<(), Error> {
         Ok(())
     } else {
         Err(Error::Unsupported)
+    }
+}
+
+/// Hints Windows to trim unneeded resident physical pages from the process working set.
+///
+/// This lowers Working Set (by moving idle pages to the standby list/pagefile) and
+/// does **not** reduce Private Bytes or free heap allocations.
+pub fn trim_working_set() {
+    // SAFETY: GetCurrentProcess returns a pseudo-handle that needs no closing, and
+    // passing `usize::MAX` for both min and max asks the OS to trim the working set.
+    unsafe {
+        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
     }
 }

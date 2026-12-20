@@ -15,7 +15,9 @@ mod windows_hw_presets;
 #[cfg(target_os = "windows")]
 pub use windows::WindowsGamma;
 #[cfg(target_os = "windows")]
-pub use windows_gdi::{FocusEvent, local_utc_offset_secs, signal_focus_window, unlock_gamma_range};
+pub use windows_gdi::{
+    FocusEvent, local_utc_offset_secs, signal_focus_window, trim_working_set, unlock_gamma_range,
+};
 
 /// Fallback local UTC offset (seconds) for platforms without an OS query yet.
 #[cfg(not(target_os = "windows"))]
@@ -57,6 +59,10 @@ pub const fn signal_focus_window() -> bool {
 pub const fn unlock_gamma_range() -> Result<(), ezeyes_core::Error> {
     Err(ezeyes_core::Error::Unsupported)
 }
+
+/// No-op working-set trim hint on non-Windows platforms.
+#[cfg(not(target_os = "windows"))]
+pub const fn trim_working_set() {}
 
 #[cfg(target_os = "linux")]
 pub mod x11;

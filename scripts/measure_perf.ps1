@@ -90,11 +90,12 @@ function Sample-Process(
 }
 
 function Format-MB([int64]$Bytes) {
-    return ("{0:N2} MB" -f ($Bytes / 1MB))
+    return ("{0:N2} MiB" -f ($Bytes / 1MB))
 }
 
 function Stop-Ezeyes([System.Diagnostics.Process]$Proc, [string]$ExePath) {
-    if ($null -ne $Proc -and -not $Proc.HasExited) {
+    $started = $null -ne $Proc
+    if ($started -and -not $Proc.HasExited) {
         try {
             $Proc.Kill()
             $null = $Proc.WaitForExit(3000)
@@ -102,7 +103,7 @@ function Stop-Ezeyes([System.Diagnostics.Process]$Proc, [string]$ExePath) {
             # Ignore if already exited.
         }
     }
-    if ($ExePath) {
+    if ($started -and $ExePath) {
         try {
             $null = & $ExePath --reset 2>&1
         } catch {

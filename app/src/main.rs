@@ -71,6 +71,7 @@ fn main() {
 
     let boot_fn = move || boot(open_window);
     if let Err(err) = iced::daemon(boot_fn, update, view)
+        .executor::<bg::SmallExecutor>()
         .title(|_app: &App, _| "ezeyes".to_string())
         .theme(|_app: &App, _| theme::iced_theme(Variant::default()))
         .font(theme::DISPLAY_FONT_BYTES)
@@ -126,8 +127,7 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
     let debouncer = Debouncer::new();
 
     bg::spawn_writer_bridge(evt_rx, msg_tx.clone());
-    bg::spawn_debouncer(Arc::clone(&debouncer), msg_tx.clone());
-    bg::spawn_schedule_ticker(Arc::clone(&stop_flag), msg_tx.clone());
+    bg::spawn_timer(Arc::clone(&debouncer), msg_tx.clone());
     bg::spawn_focus_listener(Arc::clone(&stop_flag), msg_tx.clone());
 
     #[cfg(target_os = "windows")]
@@ -146,6 +146,8 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
     }
     if open_on_start {
         initial_tasks.push(Task::done(Msg::TrayOpenSettings));
+    } else {
+        ezeyes_platform::trim_working_set();
     }
     let initial_task = Task::batch(initial_tasks);
 
@@ -223,7 +225,7 @@ fn run_cmd(app: &mut App, cmd: &Cmd) -> Task<Msg> {
             Task::done(Msg::UnlockResult(res))
         }
         Cmd::OpenWindow => open_settings(app),
-        Cmd::CloseWindow => app.window_id.take().map_or_else(Task::none, window::close),
+        Cmd::CloseWindow => app.window_id.take().map_or_else(Task::none, bg::close_window),
         Cmd::Quit => shutdown_app(app),
     }
 }
