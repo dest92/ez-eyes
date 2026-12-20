@@ -45,7 +45,10 @@ line-endings:
 spec-names:
     {{python}} scripts/check.py spec-names
 
+toolchain:
+    {{python}} scripts/check.py toolchain
+
 deny:
     cargo deny --locked check
 
-check-all: fmt-check check lint deterministic size-check architecture just-recipes line-endings spec-names deny
+check-all: fmt-check check lint deterministic size-check architecture just-recipes line-endings spec-names toolchain deny

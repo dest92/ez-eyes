@@ -2,7 +2,9 @@
 
 use crate::config::Config;
 use crate::messages::Notice;
+use crate::ui::hero::{ANIM_MS, anim_tone};
 use crate::ui::labels;
+use crate::ui::msg::{Cmd, Msg};
 use ezeyes_core::{Preset, Tone};
 use std::time::Duration;
 
@@ -24,6 +26,9 @@ pub struct State {
     pub last_local_secs: Option<u32>,
     pub confirmed: Option<Tone>,
     pub pending: Option<Tone>,
+    pub anim_from: Option<Tone>,
+    pub anim_to: Option<Tone>,
+    pub anim_elapsed_ms: u32,
     pub limited: bool,
     pub unlock_notice: Option<String>,
     pub preview_dirty: bool,
@@ -46,6 +51,9 @@ impl State {
             last_local_secs: None,
             confirmed: None,
             pending: None,
+            anim_from: None,
+            anim_to: None,
+            anim_elapsed_ms: 0,
             limited: false,
             unlock_notice: None,
             preview_dirty: false,
@@ -63,58 +71,37 @@ impl State {
         Tone::new(self.draft_kelvin, self.draft_brightness).unwrap_or(self.config.custom_tone)
     }
 
+    /// Returns `true` only while the sun rise/set transition is active (zero CPU when idle).
+    #[must_use]
+    pub const fn is_animating(&self) -> bool {
+        self.anim_from.is_some() && self.anim_to.is_some()
+    }
+
+    /// Returns the visual tone currently rendered by the sun hero.
+    #[must_use]
+    pub fn display_tone(&self) -> Tone {
+        match (self.anim_from, self.anim_to) {
+            (Some(from), Some(to)) => anim_tone(from, to, self.anim_elapsed_ms, ANIM_MS),
+            _ => self.draft_tone(),
+        }
+    }
+
+    fn start_anim(&mut self, from: Tone, to: Tone) {
+        if from == to {
+            self.anim_from = None;
+            self.anim_to = None;
+            self.anim_elapsed_ms = 0;
+        } else {
+            self.anim_from = Some(from);
+            self.anim_to = Some(to);
+            self.anim_elapsed_ms = 0;
+        }
+    }
+
     fn next_gen(&mut self) -> u64 {
         self.generation = self.generation.saturating_add(1);
         self.generation
     }
-}
-
-/// All user, tray, schedule, window, and writer events handled by [`update`].
-#[derive(Debug, Clone, PartialEq)]
-pub enum Msg {
-    SelectPreset(Preset),
-    KelvinChanged(u16),
-    BrightnessChanged(f32),
-    DebounceFired,
-    SliderReleased,
-    SetEnabled(bool),
-    ScheduleTick {
-        local_secs: u32,
-    },
-    WriterApplied {
-        tone: Tone,
-        generation: u64,
-        limited: bool,
-    },
-    WriterRestored,
-    WriterFailed {
-        message: String,
-    },
-    UnlockFullRange,
-    UnlockResult(Result<(), String>),
-    TrayOpenSettings,
-    TrayPreset(Preset),
-    TrayTogglePause,
-    TrayQuit,
-    WindowClosed,
-}
-
-/// Side-effect intents emitted by [`update`] and executed by the shell.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Cmd {
-    Apply {
-        tone: Tone,
-        preview: bool,
-        generation: u64,
-    },
-    Restore,
-    SchedulePreview,
-    CancelPreview,
-    SaveConfig,
-    UnlockFullRange,
-    OpenWindow,
-    CloseWindow,
-    Quit,
 }
 
 /// Pure Elm state transition.
@@ -128,6 +115,7 @@ pub fn update(state: &mut State, msg: Msg) -> Vec<Cmd> {
         Msg::SetEnabled(enabled) => set_enabled(state, enabled),
         Msg::TrayTogglePause => set_enabled(state, !state.config.enabled),
         Msg::ScheduleTick { local_secs } => apply_schedule_tick(state, local_secs),
+        Msg::AnimTick { elapsed_ms } => on_anim_tick(state, elapsed_ms),
         Msg::WriterApplied {
             tone,
             generation,
@@ -161,6 +149,18 @@ pub fn update(state: &mut State, msg: Msg) -> Vec<Cmd> {
         }
         Msg::TrayQuit => vec![Cmd::Quit],
     }
+}
+
+fn on_anim_tick(state: &mut State, elapsed_ms: u32) -> Vec<Cmd> {
+    if state.is_animating() {
+        state.anim_elapsed_ms = state.anim_elapsed_ms.saturating_add(elapsed_ms);
+        if state.anim_elapsed_ms >= ANIM_MS {
+            state.anim_from = None;
+            state.anim_to = None;
+            state.anim_elapsed_ms = 0;
+        }
+    }
+    Vec::new()
 }
 
 fn on_writer_applied(state: &mut State, tone: Tone, generation: u64, limited: bool) -> Vec<Cmd> {
@@ -200,12 +200,14 @@ fn commit_tone(state: &mut State, tone: Tone) -> Vec<Cmd> {
 }
 
 fn apply_preset(state: &mut State, preset: Preset) -> Vec<Cmd> {
+    let prev = state.display_tone();
     let tone = preset.tone();
     state.config.enabled = true;
     state.follow_schedule = false;
     state.selected = preset;
     state.draft_kelvin = tone.kelvin();
     state.draft_brightness = tone.brightness();
+    state.start_anim(prev, tone);
     if matches!(preset, Preset::Custom(_)) {
         state.config.custom_tone = tone;
     }

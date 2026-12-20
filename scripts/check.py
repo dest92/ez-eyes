@@ -123,6 +123,15 @@ def architecture():
     return violations
 
 
+def toolchain():
+    """Eval q0040: pin the exact Rust toolchain so local and CI lints never drift."""
+    text = (ROOT / "rust-toolchain.toml").read_text(encoding="utf-8")
+    match = re.search(r'^channel\s*=\s*"([^"]*)"', text, re.MULTILINE)
+    if match and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", match.group(1)):
+        return []
+    return ["rust-toolchain.toml: channel must be an exact version such as \"1.100.1\", not a moving channel."]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     checks = {
@@ -131,6 +140,7 @@ def main():
         "just-recipes": just_recipes,
         "line-endings": line_endings,
         "spec-names": spec_names,
+        "toolchain": toolchain,
     }
     parser.add_argument("check", choices=checks)
     args = parser.parse_args()
