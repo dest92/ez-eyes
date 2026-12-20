@@ -1,6 +1,6 @@
 # F007: Schedule transitions and configuration persistence
 
-Feature: [F007](../features.json) · Status: draft
+Feature: [F007](../features.json) · Status: approved
 
 ## User stories
 
