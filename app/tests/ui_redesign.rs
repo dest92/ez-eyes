@@ -1,7 +1,7 @@
 //! Deterministic acceptance tests for F011 (Quiet Dusk horizon sun redesign).
 
 use ezeyes::config::Config;
-use ezeyes::ui::hero::{ANIM_MS, anim_tone, hero_visual};
+use ezeyes::ui::hero::{ANIM_MS, anim_tone, hero_visual, sun_elevation};
 use ezeyes::ui::horizon_presets::preset_items;
 use ezeyes::ui::slider_track::{brightness_stops, warmth_stops};
 use ezeyes::ui::view::WINDOW_SIZE;
@@ -38,6 +38,17 @@ fn hero_visual_color_elevation_and_glow() {
     assert!(day.glow > evening.glow);
     assert!(evening.glow > late.glow);
     assert!(paused.glow < evening.glow);
+
+    // Explicit horizon-setting progression driven purely by warmth.
+    let e_day = sun_elevation(Tone::DAY.kelvin());
+    let e_soft = sun_elevation(Tone::SOFT.kelvin());
+    let e_eve = sun_elevation(Tone::EVENING.kelvin());
+    let e_night = sun_elevation(Tone::NIGHT.kelvin());
+    let e_late = sun_elevation(Tone::LATE_NIGHT.kelvin());
+    assert!(e_day > e_soft && e_soft > e_eve && e_eve > e_night && e_night > e_late);
+    assert!(e_day >= 0.95, "Day should sit fully above horizon");
+    assert!((0.35..=0.58).contains(&e_eve), "Evening should be roughly half-set: {e_eve}");
+    assert!(e_late > 0.0 && e_late <= 0.22, "Late night should be a low sliver: {e_late}");
 }
 
 // AC2: Sun rise/set animation interpolates smoothly in mireds and respects reduced motion.
@@ -124,11 +135,11 @@ fn gradient_tracks_match_lut_and_bounds() {
     }
 }
 
-// AC6: Window dimensions 460x560, bundled OFL font subset header, and license file exist.
+// AC6: Window dimensions 460x520, bundled OFL font subset header, and license file exist.
 #[test]
 fn layout_tokens_and_font_asset() {
     assert!((WINDOW_SIZE.width - 460.0).abs() <= f32::EPSILON);
-    assert!((WINDOW_SIZE.height - 560.0).abs() <= f32::EPSILON);
+    assert!((WINDOW_SIZE.height - 520.0).abs() <= f32::EPSILON);
     let font_bytes = ezeyes::ui::theme::DISPLAY_FONT_BYTES;
     assert!(
         font_bytes.len() > 1000,
