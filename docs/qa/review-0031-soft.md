@@ -31,3 +31,18 @@ Clean, minimal addition of `Preset::Soft` (`5800 K`, `100%` brightness) and hone
 - **Config backward compatibility (`app/src/config.rs`):** Purely additive `RawPreset::Soft`; legacy configs load unchanged. **OK**
 - **Eval order (red before impl):** `6a85ab6` strictly precedes `057c273`. **OK**
 - **No `unwrap`/`expect`/`panic`/`unsafe`, <= 300 lines/file:** **OK**
+
+## Round 2 (merge)
+
+- **Date:** 2026-12-20
+- **Merge commit:** `74e4918` in `F:/Trabajo/ezeyes-soft`
+- **Verdict:** **PASS**
+
+Both behaviors are preserved cleanly with zero regressions:
+- `app/src/messages.rs` keeps all variants including `TraySoft` and `TrayTooltip..TrayQuit`.
+- `app/src/tray.rs` routes all 8 menu items + tooltip through `Notice::*.text()`.
+- `app/src/ui/labels.rs` folds `"Day · no filter"` into `preset_label_with_state` so both `"Day · no filter · scheduled"` and `"Evening · limited"` work together.
+- `tests/regressions/main.rs` keeps `q0018`, `q0021`, `q0022`, `q0023` sorted and all **19** regression tests pass.
+- All gates (`fmt`, `clippy --all-targets --all-features -D warnings`, `cargo test --locked --workspace --all-features`, and all 5 `scripts/check.py` checks) exit `0`.
+
+Ready to merge to `main`.
