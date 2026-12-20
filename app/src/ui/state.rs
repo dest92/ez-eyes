@@ -1,8 +1,14 @@
 //! Pure Elm presentation state machine, messages, commands, and view model.
 
 use crate::config::Config;
-use ezeyes_core::{Preset, Tone};
+use ezeyes_core::{Clock, Preset, Tone, local_secs_of_day};
 use std::time::Duration;
+
+/// Computes local seconds of day using an injected clock and UTC-offset provider.
+#[must_use]
+pub fn local_secs_at(clock: &impl Clock, offset_fn: impl FnOnce() -> i32) -> u32 {
+    local_secs_of_day(clock.now(), offset_fn())
+}
 
 /// Initial debounce interval for slider previews.
 pub const DEBOUNCE: Duration = Duration::from_millis(40);
@@ -122,8 +128,18 @@ pub fn update(state: &mut State, msg: Msg) -> Vec<Cmd> {
         Msg::WriterApplied { tone, generation } => on_applied(state, tone, generation),
         Msg::WriterRestored => on_restored(state),
         Msg::WriterFailed { message } => on_failed(state, message),
-        Msg::TrayOpenSettings => open_window(state),
-        Msg::WindowClosed => close_window(state),
+        Msg::TrayOpenSettings => {
+            if state.window_open {
+                Vec::new()
+            } else {
+                state.window_open = true;
+                vec![Cmd::OpenWindow]
+            }
+        }
+        Msg::WindowClosed => {
+            state.window_open = false;
+            vec![Cmd::CloseWindow]
+        }
         Msg::TrayQuit => vec![Cmd::Quit],
     }
 }
@@ -281,17 +297,4 @@ fn on_failed(state: &mut State, message: String) -> Vec<Cmd> {
     state.pending = None;
     state.error = Some(message);
     Vec::new()
-}
-
-fn open_window(state: &mut State) -> Vec<Cmd> {
-    if state.window_open {
-        return Vec::new();
-    }
-    state.window_open = true;
-    vec![Cmd::OpenWindow]
-}
-
-fn close_window(state: &mut State) -> Vec<Cmd> {
-    state.window_open = false;
-    vec![Cmd::CloseWindow]
 }

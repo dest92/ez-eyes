@@ -4,19 +4,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bg;
-mod style;
 #[cfg(target_os = "windows")]
 mod tray;
-mod view;
 
 use bg::{Debouncer, SystemClock};
 use ezeyes::config;
-use ezeyes::ui::{self, Cmd, Msg, State};
+use ezeyes::ui::theme::{self, Variant};
+use ezeyes::ui::{self, Cmd, Msg, State, view as ui_view};
 use ezeyes::worker::{self, WriterEvent, WriterHandle};
 use ezeyes_core::Engine;
 use iced::futures::channel::mpsc as async_mpsc;
 use iced::futures::stream;
-use iced::{Element, Subscription, Task, window};
+use iced::{Element, Subscription, Task, Theme, window};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,6 +62,7 @@ fn main() {
 
     if let Err(err) = iced::daemon(boot, update, view)
         .title(title)
+        .theme(app_theme)
         .subscription(subscription)
         .run()
     {
@@ -148,11 +148,16 @@ fn run_cmd(app: &mut App, cmd: &Cmd) -> Task<Msg> {
             preview: false,
             generation,
         } => {
-            let _ = app.writer.send_apply(*generation, *tone);
+            if !app.writer.send_apply(*generation, *tone) {
+                app.ui.pending = None;
+                app.ui.error = Some("Writer is busy; please try again".to_string());
+            }
             Task::none()
         }
         Cmd::Restore => {
-            let _ = app.writer.send_restore();
+            if !app.writer.send_restore() {
+                app.ui.error = Some("Writer is busy; please try again".to_string());
+            }
             Task::none()
         }
         Cmd::SchedulePreview => {
@@ -184,7 +189,7 @@ fn open_settings(app: &mut App) -> Task<Msg> {
         return Task::none();
     }
     let (id, task) = window::open(window::Settings {
-        size: style::WINDOW_SIZE,
+        size: ui_view::WINDOW_SIZE,
         resizable: false,
         ..window::Settings::default()
     });
@@ -203,7 +208,11 @@ fn shutdown_app(app: &mut App) -> Task<Msg> {
 }
 
 fn view(app: &App, _window: window::Id) -> Element<'_, Msg> {
-    view::settings_view(&app.ui)
+    ui_view::settings_view(&app.ui)
+}
+
+fn app_theme(_app: &App, _window: window::Id) -> Theme {
+    theme::iced_theme(Variant::default())
 }
 
 fn title(_app: &App, _window: window::Id) -> String {

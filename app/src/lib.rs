@@ -1,4 +1,4 @@
-//! Application infrastructure, UI state machine, and single-writer worker.
+//! Application infrastructure, UI state/theme/view, and single-writer worker.
 
 pub mod config;
 pub mod ui;

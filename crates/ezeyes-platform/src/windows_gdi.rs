@@ -11,6 +11,7 @@ use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     CreateDCW, DeleteDC, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
 };
+use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
 use windows::Win32::UI::ColorSystem::{GetDeviceGammaRamp, SetDeviceGammaRamp};
 use windows::core::{BOOL, PCWSTR};
 
@@ -106,4 +107,18 @@ pub(crate) fn set_gamma_ramp(device: &str, ramp: &RawRamp) -> Result<(), Error> 
     // matching the exact Win32 GDI gamma ramp layout.
     let ok = unsafe { SetDeviceGammaRamp(dc.0, (&raw const *ramp).cast::<c_void>()) }.as_bool();
     if ok { Ok(()) } else { Err(Error::Unsupported) }
+}
+
+/// Returns the local UTC offset in seconds (e.g., `-10_800` for UTC-3).
+#[must_use]
+pub fn local_utc_offset_secs() -> i32 {
+    let mut info = TIME_ZONE_INFORMATION::default();
+    // SAFETY: `info` is a valid, initialized `TIME_ZONE_INFORMATION` buffer for the call.
+    let id = unsafe { GetTimeZoneInformation(&raw mut info) };
+    let bias_mins = match id {
+        1 => info.Bias.saturating_add(info.StandardBias),
+        2 => info.Bias.saturating_add(info.DaylightBias),
+        _ => info.Bias,
+    };
+    bias_mins.saturating_neg().saturating_mul(60)
 }
