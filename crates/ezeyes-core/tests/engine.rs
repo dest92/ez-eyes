@@ -75,8 +75,12 @@ fn engine_skips_identical_confirmed_tone() -> Result<(), String> {
 
 #[test]
 fn engine_restores_exact_non_linear_baseline() -> Result<(), String> {
-    let custom = Ramp::new(vec![0, 5000, 60000], vec![0, 4000, 55000], vec![0, 3000, 50000])
-        .map_err(|e| format!("{e:?}"))?;
+    let custom = Ramp::new(
+        vec![0, 5000, 60000],
+        vec![0, 4000, 55000],
+        vec![0, 3000, 50000],
+    )
+    .map_err(|e| format!("{e:?}"))?;
     let backend = FakeGamma::with_ramps([(1, custom.clone())]);
     let mut engine = Engine::new(backend, FakeClock::at(0), 3).map_err(|e| format!("{e:?}"))?;
 
