@@ -3,15 +3,26 @@
 use ezeyes::ui::{DEBOUNCE, Msg, local_secs_at};
 use ezeyes::worker::{self, WriterEvent};
 use ezeyes_core::{Clock, Engine};
+use iced::Executor;
 use iced::futures::channel::mpsc as async_mpsc;
 use iced::futures::executor::{self, ThreadPool, ThreadPoolBuilder};
-use iced::{Executor, Task, window};
 use std::future::Future;
+use std::hash::{Hash, Hasher};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// Single-shot receiver handoff into the Iced message bridge subscription.
+#[derive(Clone)]
+pub struct MsgBridge(pub Arc<Mutex<Option<async_mpsc::Receiver<Msg>>>>);
+
+impl Hash for MsgBridge {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        0_u8.hash(state);
+    }
+}
 
 /// Stack size for lightweight background and executor threads (128 KiB).
 pub const BG_STACK_SIZE: usize = 128 * 1024;
@@ -226,22 +237,4 @@ pub fn spawn_writer(
     }
     let engine = Engine::new(Unsupported, SystemClock, 256).ok()?;
     Some(thread::spawn(move || worker::run(engine, rx, evt_tx)))
-}
-
-/// Closes a window and hints Windows to trim idle resident pages after teardown.
-///
-/// Runs the trim once after a brief delay so `iced_winit` finishes releasing the
-/// window surface before the OS trims the working set. Does not reduce Private Bytes.
-pub fn close_window(id: window::Id) -> Task<Msg> {
-    window::close(id).then(|()| {
-        #[cfg(target_os = "windows")]
-        let _ = thread::Builder::new()
-            .name("ezeyes-trim".into())
-            .stack_size(TINY_STACK_SIZE)
-            .spawn(|| {
-                thread::sleep(Duration::from_millis(150));
-                ezeyes_platform::trim_working_set();
-            });
-        Task::none()
-    })
 }
