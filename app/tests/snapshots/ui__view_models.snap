@@ -1,6 +1,6 @@
 ---
 source: app/tests/ui.rs
-assertion_line: 223
+assertion_line: 229
 expression: models
 ---
 [
@@ -10,6 +10,10 @@ expression: models
             enabled: true,
             status: "pending",
             selected_label: "Evening",
+            active_chip: Some(
+                "Evening",
+            ),
+            schedule_line: "Manual",
             draft_kelvin: 3500,
             draft_brightness_pct: 65,
             confirmed_kelvin: None,
@@ -24,6 +28,10 @@ expression: models
             enabled: true,
             status: "applied",
             selected_label: "Evening",
+            active_chip: Some(
+                "Evening",
+            ),
+            schedule_line: "Manual",
             draft_kelvin: 3500,
             draft_brightness_pct: 65,
             confirmed_kelvin: Some(
@@ -42,6 +50,10 @@ expression: models
             enabled: false,
             status: "paused",
             selected_label: "Evening",
+            active_chip: Some(
+                "Evening",
+            ),
+            schedule_line: "Manual",
             draft_kelvin: 3500,
             draft_brightness_pct: 65,
             confirmed_kelvin: None,
@@ -56,6 +68,10 @@ expression: models
             enabled: true,
             status: "failed",
             selected_label: "Evening",
+            active_chip: Some(
+                "Evening",
+            ),
+            schedule_line: "Manual",
             draft_kelvin: 3500,
             draft_brightness_pct: 65,
             confirmed_kelvin: Some(

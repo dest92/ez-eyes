@@ -1,14 +1,9 @@
 //! Pure Elm presentation state machine, messages, commands, and view model.
 
 use crate::config::Config;
-use ezeyes_core::{Clock, Preset, Tone, local_secs_of_day};
+use crate::ui::labels;
+use ezeyes_core::{Preset, Tone};
 use std::time::Duration;
-
-/// Computes local seconds of day using an injected clock and UTC-offset provider.
-#[must_use]
-pub fn local_secs_at(clock: &impl Clock, offset_fn: impl FnOnce() -> i32) -> u32 {
-    local_secs_of_day(clock.now(), offset_fn())
-}
 
 /// Initial debounce interval for slider previews.
 pub const DEBOUNCE: Duration = Duration::from_millis(40);
@@ -21,6 +16,7 @@ pub struct State {
     pub draft_kelvin: u16,
     pub draft_brightness: f32,
     pub follow_schedule: bool,
+    pub last_local_secs: Option<u32>,
     pub confirmed: Option<Tone>,
     pub pending: Option<Tone>,
     pub preview_dirty: bool,
@@ -40,6 +36,7 @@ impl State {
             draft_kelvin: draft.kelvin(),
             draft_brightness: draft.brightness(),
             follow_schedule: true,
+            last_local_secs: None,
             confirmed: None,
             pending: None,
             preview_dirty: false,
@@ -105,7 +102,9 @@ pub enum Cmd {
 pub struct ViewModel {
     pub enabled: bool,
     pub status: &'static str,
-    pub selected_label: &'static str,
+    pub selected_label: String,
+    pub active_chip: Option<&'static str>,
+    pub schedule_line: String,
     pub draft_kelvin: u16,
     pub draft_brightness_pct: u8,
     pub confirmed_kelvin: Option<u16>,
@@ -125,9 +124,26 @@ pub fn update(state: &mut State, msg: Msg) -> Vec<Cmd> {
         Msg::SetEnabled(enabled) => set_enabled(state, enabled),
         Msg::TrayTogglePause => set_enabled(state, !state.config.enabled),
         Msg::ScheduleTick { local_secs } => apply_schedule_tick(state, local_secs),
-        Msg::WriterApplied { tone, generation } => on_applied(state, tone, generation),
-        Msg::WriterRestored => on_restored(state),
-        Msg::WriterFailed { message } => on_failed(state, message),
+        Msg::WriterApplied { tone, generation } => {
+            if generation >= state.confirmed_generation {
+                state.confirmed_generation = generation;
+                state.confirmed = Some(tone);
+                state.pending = None;
+                state.error = None;
+            }
+            Vec::new()
+        }
+        Msg::WriterRestored => {
+            state.confirmed = None;
+            state.pending = None;
+            state.error = None;
+            Vec::new()
+        }
+        Msg::WriterFailed { message } => {
+            state.pending = None;
+            state.error = Some(message);
+            Vec::new()
+        }
         Msg::TrayOpenSettings => {
             if state.window_open {
                 Vec::new()
@@ -163,18 +179,20 @@ pub fn view_model(state: &State) -> ViewModel {
     } else {
         "unavailable"
     };
-    let selected_label = match state.selected {
-        Preset::Day => "Day",
-        Preset::Evening => "Evening",
-        Preset::Night => "Night",
-        Preset::LateNight => "Late night",
-        Preset::Custom(_) => "Custom",
-    };
+    let tone = state
+        .confirmed
+        .or(state.pending)
+        .unwrap_or_else(|| state.draft_tone());
+    let active_chip = labels::active_preset_name(state.draft_tone());
+    let selected_label = labels::preset_label(tone, state.follow_schedule && state.config.enabled);
+    let schedule_line = labels::schedule_status(state);
     let pct = |b: f32| (b * 100.0).round().clamp(0.0, 100.0) as u8;
     ViewModel {
         enabled: state.config.enabled,
         status,
         selected_label,
+        active_chip,
+        schedule_line,
         draft_kelvin: state.draft_kelvin,
         draft_brightness_pct: pct(state.draft_brightness),
         confirmed_kelvin: state.confirmed.map(Tone::kelvin),
@@ -259,10 +277,14 @@ fn set_enabled(state: &mut State, enabled: bool) -> Vec<Cmd> {
 }
 
 fn apply_schedule_tick(state: &mut State, local_secs: u32) -> Vec<Cmd> {
+    state.last_local_secs = Some(local_secs);
     if !state.config.enabled || !state.follow_schedule {
         return Vec::new();
     }
     let tone = state.config.schedule.tone_at_secs(local_secs);
+    state.draft_kelvin = tone.kelvin();
+    state.draft_brightness = tone.brightness();
+    state.selected = labels::preset_from_tone(tone);
     if state.pending == Some(tone) || (state.pending.is_none() && state.confirmed == Some(tone)) {
         return Vec::new();
     }
@@ -273,28 +295,4 @@ fn apply_schedule_tick(state: &mut State, local_secs: u32) -> Vec<Cmd> {
         preview: false,
         generation,
     }]
-}
-
-fn on_applied(state: &mut State, tone: Tone, generation: u64) -> Vec<Cmd> {
-    if generation < state.confirmed_generation {
-        return Vec::new();
-    }
-    state.confirmed_generation = generation;
-    state.confirmed = Some(tone);
-    state.pending = None;
-    state.error = None;
-    Vec::new()
-}
-
-fn on_restored(state: &mut State) -> Vec<Cmd> {
-    state.confirmed = None;
-    state.pending = None;
-    state.error = None;
-    Vec::new()
-}
-
-fn on_failed(state: &mut State, message: String) -> Vec<Cmd> {
-    state.pending = None;
-    state.error = Some(message);
-    Vec::new()
 }
