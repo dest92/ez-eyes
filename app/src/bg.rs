@@ -1,5 +1,6 @@
 //! Lightweight background bridges for debounce, writer events, and schedule ticks.
 
+use ezeyes::startup::{FOCUS_MIN_INTERVAL, should_emit_focus};
 use ezeyes::ui::{DEBOUNCE, Msg, local_secs_at};
 use ezeyes::worker::{self, WriterEvent};
 use ezeyes_core::{Clock, Engine};
@@ -7,7 +8,7 @@ use iced::futures::channel::mpsc as async_mpsc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Wall-clock time source backed by `SystemTime`.
 pub struct SystemClock;
@@ -143,16 +144,24 @@ pub fn spawn_schedule_ticker(stop: Arc<AtomicBool>, mut tx: async_mpsc::Sender<M
     });
 }
 
-/// Waits on the OS focus event (zero idle CPU) and emits `Msg::TrayOpenSettings`.
+/// Waits on the OS focus event (zero idle CPU) and emits `Msg::TrayOpenSettings`,
+/// rate-limited by [`FOCUS_MIN_INTERVAL`].
 pub fn spawn_focus_listener(stop: Arc<AtomicBool>, mut tx: async_mpsc::Sender<Msg>) {
     let Some(event) = ezeyes_platform::FocusEvent::create() else {
         return;
     };
     let _ = thread::spawn(move || {
+        let origin = Instant::now();
+        let mut last_emit: Option<Duration> = None;
         while !stop.load(Ordering::Acquire) {
             if !event.wait() || stop.load(Ordering::Acquire) {
                 break;
             }
+            let now = origin.elapsed();
+            if !should_emit_focus(last_emit, now, FOCUS_MIN_INTERVAL) {
+                continue;
+            }
+            last_emit = Some(now);
             if tx.try_send(Msg::TrayOpenSettings).is_err() {
                 break;
             }

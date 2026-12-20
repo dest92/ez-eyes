@@ -1,6 +1,11 @@
 //! Native display and gamma adapters.
 
+mod instance;
 pub mod macos;
+
+#[cfg(unix)]
+pub use instance::SingleInstance;
+pub use instance::{WINDOWS_SINGLE_INSTANCE_NAME, unix_lock_path};
 
 #[cfg(target_os = "linux")]
 pub mod wayland;
@@ -15,7 +20,9 @@ mod windows_hw_presets;
 #[cfg(target_os = "windows")]
 pub use windows::WindowsGamma;
 #[cfg(target_os = "windows")]
-pub use windows_gdi::{FocusEvent, local_utc_offset_secs, signal_focus_window, unlock_gamma_range};
+pub use windows_gdi::{
+    FocusEvent, SingleInstance, local_utc_offset_secs, signal_focus_window, unlock_gamma_range,
+};
 
 /// Fallback local UTC offset (seconds) for platforms without an OS query yet.
 #[cfg(not(target_os = "windows"))]

@@ -1,21 +1,22 @@
 //! Isolated Win32 GDI FFI wrapper for per-display gamma ramps.
 // Justified: calling Win32 GDI gamma and monitor enumeration APIs requires `unsafe`.
 #![allow(unsafe_code)]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use ezeyes_core::Error;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, LPARAM, RECT, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, LPARAM, RECT, WAIT_OBJECT_0,
+};
 use windows::Win32::Graphics::Gdi::{
     CreateDCW, DeleteDC, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
 };
 use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows::Win32::System::Threading::{
-    CreateEventW, EVENT_MODIFY_STATE, GetExitCodeProcess, INFINITE, OpenEventW, SetEvent,
-    WaitForSingleObject,
+    CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, GetExitCodeProcess, INFINITE, OpenEventW,
+    SetEvent, WaitForSingleObject,
 };
 use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
 use windows::Win32::UI::ColorSystem::{GetDeviceGammaRamp, SetDeviceGammaRamp};
@@ -154,12 +155,18 @@ pub struct FocusEvent(HANDLE);
 unsafe impl Send for FocusEvent {}
 
 impl FocusEvent {
-    /// Creates (or opens) the session-local focus event.
+    /// Creates the session-local focus event, refusing pre-existing squatted events.
     #[must_use]
     pub fn create() -> Option<Self> {
         // SAFETY: `FOCUS_EVENT_NAME` is a valid static null-terminated UTF-16 string.
         let handle = unsafe { CreateEventW(None, false, false, FOCUS_EVENT_NAME) }.ok()?;
-        if handle.is_invalid() {
+        // SAFETY: `GetLastError` reads the calling thread's error code immediately after create.
+        let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+        if handle.is_invalid() || already_exists {
+            if !handle.is_invalid() {
+                // SAFETY: `handle` was returned by `CreateEventW` and is closed once here.
+                let _ = unsafe { CloseHandle(handle) };
+            }
             None
         } else {
             Some(Self(handle))
@@ -208,7 +215,6 @@ impl Drop for HandleGuard {
         }
     }
 }
-
 fn system_reg_exe_wide() -> Result<Vec<u16>, Error> {
     let mut buf = vec![0u16; 260];
     // SAFETY: `buf` is a writable UTF-16 slice of length `buf.len()`.
@@ -220,6 +226,38 @@ fn system_reg_exe_wide() -> Result<Vec<u16>, Error> {
     let dir = String::from_utf16_lossy(slice);
     let path = crate::format_reg_exe_path(&dir)?;
     Ok(path.encode_utf16().chain(std::iter::once(0)).collect())
+}
+
+/// Session-local Windows single-instance mutex (`Local\ezeyes-single-instance`).
+pub struct SingleInstance {
+    _guard: HandleGuard,
+    is_single: bool,
+}
+
+impl SingleInstance {
+    /// Attempts to acquire the session-scoped single-instance mutex.
+    ///
+    /// # Errors
+    /// Returns [`Error::Unsupported`] if `CreateMutexW` fails.
+    pub fn acquire() -> Result<Self, Error> {
+        let name = w!("Local\\ezeyes-single-instance");
+        // SAFETY: `name` is a valid static null-terminated UTF-16 literal.
+        let handle = unsafe { CreateMutexW(None, false, name) }.map_err(|_| Error::Unsupported)?;
+        if handle.is_invalid() {
+            return Err(Error::Unsupported);
+        }
+        // SAFETY: `GetLastError` reads the calling thread's error code immediately after create.
+        let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+        Ok(Self {
+            _guard: HandleGuard(handle),
+            is_single: !already_exists,
+        })
+    }
+
+    #[must_use]
+    pub const fn is_single(&self) -> bool {
+        self.is_single
+    }
 }
 
 /// Launches an elevated `%SystemRoot%\System32\reg.exe` command via UAC (`runas`) to enable

@@ -23,8 +23,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 
-const SINGLE_INSTANCE_ID: &str = "ezeyes-single-instance";
-
 #[derive(Clone)]
 struct MsgBridge(Arc<Mutex<Option<async_mpsc::Receiver<Msg>>>>);
 
@@ -50,15 +48,26 @@ struct App {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let open_window = match startup::parse_args(&refs) {
-        LaunchMode::Version => return println!("ezeyes {}", env!("CARGO_PKG_VERSION")),
-        LaunchMode::Reset => return run_reset(),
-        LaunchMode::Run { open_window } => open_window,
-    };
-
-    let Ok(instance) = single_instance::SingleInstance::new(SINGLE_INSTANCE_ID) else {
+    let mode = startup::parse_args(&refs);
+    if mode == LaunchMode::Version {
+        return println!("ezeyes {}", env!("CARGO_PKG_VERSION"));
+    }
+    if mode == LaunchMode::UnknownArg {
+        eprintln!("ezeyes: {}", Notice::UnknownCliArg.text());
+        std::process::exit(2);
+    }
+    let Ok(instance) = ezeyes_platform::SingleInstance::acquire() else {
         eprintln!("ezeyes: {}", Notice::SingleInstanceFailed.text());
-        return;
+        std::process::exit(1);
+    };
+    let open_window = match mode {
+        LaunchMode::Reset if startup::reset_allowed(instance.is_single()) => return run_reset(),
+        LaunchMode::Reset => {
+            eprintln!("ezeyes: {}", Notice::ResetInstanceActive.text());
+            std::process::exit(1);
+        }
+        LaunchMode::Run { open_window } => open_window,
+        LaunchMode::Version | LaunchMode::UnknownArg => return,
     };
     match startup::instance_action(instance.is_single(), open_window) {
         InstanceAction::Start => {}
@@ -184,10 +193,7 @@ fn run_cmd(app: &mut App, cmd: &Cmd) -> Task<Msg> {
             tone,
             preview: true,
             generation,
-        } => {
-            app.writer.send_preview(*generation, *tone);
-            Task::none()
-        }
+        } => app.writer.send_preview(*generation, *tone),
         Cmd::Apply {
             tone,
             preview: false,
@@ -197,32 +203,25 @@ fn run_cmd(app: &mut App, cmd: &Cmd) -> Task<Msg> {
                 app.ui.pending = None;
                 app.ui.error = Some(Notice::WriterBusy.text().to_string());
             }
-            Task::none()
         }
         Cmd::Restore => {
             if !app.writer.send_restore() {
                 app.ui.error = Some(Notice::WriterBusy.text().to_string());
             }
-            Task::none()
         }
-        Cmd::SchedulePreview => {
-            app.debouncer.arm();
-            Task::none()
-        }
-        Cmd::CancelPreview => {
-            app.debouncer.cancel();
-            Task::none()
-        }
-        Cmd::SaveConfig => save_config(app),
+        Cmd::SchedulePreview => app.debouncer.arm(),
+        Cmd::CancelPreview => app.debouncer.cancel(),
+        Cmd::SaveConfig => return save_config(app),
         Cmd::UnlockFullRange => {
             let res = ezeyes_platform::unlock_gamma_range()
                 .map_err(|_| Notice::UnlockFailed.text().to_string());
-            Task::done(Msg::UnlockResult(res))
+            return Task::done(Msg::UnlockResult(res));
         }
-        Cmd::OpenWindow => open_settings(app),
-        Cmd::CloseWindow => app.window_id.take().map_or_else(Task::none, window::close),
-        Cmd::Quit => shutdown_app(app),
+        Cmd::OpenWindow => return open_settings(app),
+        Cmd::CloseWindow => return app.window_id.take().map_or_else(Task::none, window::close),
+        Cmd::Quit => return shutdown_app(app),
     }
+    Task::none()
 }
 
 fn save_config(app: &mut App) -> Task<Msg> {
