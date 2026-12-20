@@ -18,7 +18,7 @@ impl Gamma for RedOnly {
         if id != 1 {
             return Err(Error::NoDisplay);
         }
-        if ramp.r.len() == 4 {
+        if ramp.r().len() == 4 {
             Ok(())
         } else {
             Err(Error::BadRamp)

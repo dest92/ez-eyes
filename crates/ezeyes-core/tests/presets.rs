@@ -43,7 +43,16 @@ fn tone_rejects_invalid_kelvin() {
 
 #[test]
 fn tone_rejects_invalid_brightness() {
-    for brightness in [0.0, 0.149, -0.5, 1.001, 2.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+    for brightness in [
+        0.0,
+        0.149,
+        -0.5,
+        1.001,
+        2.0,
+        f32::NAN,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+    ] {
         assert_eq!(
             Tone::new(6500, brightness),
             Err(ToneError::BrightnessOutOfRange),
@@ -54,41 +63,49 @@ fn tone_rejects_invalid_brightness() {
 
 #[test]
 fn kelvin_lut_matches_reference_values() {
+    // Reference values from upstream `jonls/redshift` `src/colorramp.c` (Ingo Thies, 2013).
     let cases = [
         (1000, [1.0000_f32, 0.1817, 0.0000]),
         (1900, [1.0000, 0.5194, 0.0000]),
         (2700, [1.0000, 0.6765, 0.3479]),
-        (3500, [1.0000, 0.7726, 0.5516]),
-        (4500, [1.0000, 0.8524, 0.7227]),
-        (5000, [1.0000, 0.8809, 0.7904]),
+        (3500, [1.0000, 0.7799, 0.5464]),
+        (4500, [1.0000, 0.8686, 0.7369]),
+        (5000, [1.0000, 0.9020, 0.8147]),
         (6500, [1.0000, 1.0000, 1.0000]),
     ];
     for (kelvin, expected) in cases {
         let actual = kelvin_to_rgb(kelvin);
-        for ch in 0..3 {
-            let diff = (actual[ch] - expected[ch]).abs();
+        for (ch, (a, e)) in actual.into_iter().zip(expected).enumerate() {
+            let diff = (a - e).abs();
             assert!(
                 diff <= 1e-4,
-                "kelvin={kelvin} ch={ch}: got {}, expected {} (diff={diff})",
-                actual[ch],
-                expected[ch]
+                "kelvin={kelvin} ch={ch}: got {a}, expected {e} (diff={diff})"
             );
         }
     }
-    assert_eq!(kelvin_to_rgb(6500).map(f32::to_bits), [1.0_f32.to_bits(); 3]);
+    assert_eq!(
+        kelvin_to_rgb(6500).map(f32::to_bits),
+        [1.0_f32.to_bits(); 3]
+    );
 }
 
 #[test]
 fn kelvin_interpolation_and_clamping() {
-    assert_eq!(kelvin_to_rgb(500), kelvin_to_rgb(1000));
-    assert_eq!(kelvin_to_rgb(9000), kelvin_to_rgb(6500));
+    assert_eq!(
+        kelvin_to_rgb(500).map(f32::to_bits),
+        kelvin_to_rgb(1000).map(f32::to_bits)
+    );
+    assert_eq!(
+        kelvin_to_rgb(9000).map(f32::to_bits),
+        kelvin_to_rgb(6500).map(f32::to_bits)
+    );
 
     let low = kelvin_to_rgb(2700);
     let mid = kelvin_to_rgb(2750);
     let high = kelvin_to_rgb(2800);
-    for ch in 0..3 {
-        let expected = (low[ch] + high[ch]) * 0.5;
-        assert!((mid[ch] - expected).abs() <= 1e-5, "2750 K ch={ch}");
+    for (ch, ((l, m), h)) in low.into_iter().zip(mid).zip(high).enumerate() {
+        let expected = f32::midpoint(l, h);
+        assert!((m - expected).abs() <= 1e-5, "2750 K ch={ch}");
     }
 
     for k in (1000..=6500).step_by(25) {
@@ -109,9 +126,9 @@ fn rgb_multipliers_apply_brightness() -> Result<(), ToneError> {
     let tone = Tone::new(2700, 0.40)?;
     let base = kelvin_to_rgb(2700);
     let scaled = tone.rgb_multipliers();
-    for ch in 0..3 {
-        assert!((scaled[ch] - base[ch] * 0.40).abs() <= 1e-6);
-        assert!(scaled[ch].is_finite() && (0.0..=1.0).contains(&scaled[ch]));
+    for (s, b) in scaled.into_iter().zip(base) {
+        assert!((s - b * 0.40).abs() <= 1e-6);
+        assert!(s.is_finite() && (0.0..=1.0).contains(&s));
     }
     Ok(())
 }
@@ -129,7 +146,11 @@ fn mired_interpolation_bounds_and_endpoints() -> Result<(), ToneError> {
 
     // Mired midpoint between 6500 K and 1900 K is colder in mireds (warmer than linear Kelvin 4200 K).
     let half = Tone::interpolate(day, late, 0.5);
-    assert!(half.kelvin() < 4200, "mired midpoint should be < 4200 K, got {}", half.kelvin());
+    assert!(
+        half.kelvin() < 4200,
+        "mired midpoint should be < 4200 K, got {}",
+        half.kelvin()
+    );
     assert!((half.brightness() - 0.60).abs() <= 1e-5);
 
     for (from, to) in [(day, late), (late, day)] {
@@ -137,8 +158,8 @@ fn mired_interpolation_bounds_and_endpoints() -> Result<(), ToneError> {
         let max_k = from.kelvin().max(to.kelvin());
         let min_b = from.brightness().min(to.brightness());
         let max_b = from.brightness().max(to.brightness());
-        for i in 0..=20 {
-            let t = i as f32 / 20.0;
+        for i in 0u8..=20 {
+            let t = f32::from(i) / 20.0;
             let cur = Tone::interpolate(from, to, t);
             assert!((min_k..=max_k).contains(&cur.kelvin()));
             assert!((min_b..=max_b).contains(&cur.brightness()));

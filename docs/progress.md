@@ -1,5 +1,14 @@
 # Progress and continuity
 
+## 2026-12-20 — F001 implemented (pending QA verification)
+
+- Branch: `feat/f001-presets`. Spec approved in [review-0004](qa/review-0004-f001-spec.md); spec at [f001-presets.md](specs/f001-presets.md).
+- Added `color.rs` (56-entry Ingo Thies / `jonls/redshift` `src/colorramp.c` CIE 1931 LUT `1000..=6500 K` with linear interpolation and exact D65 identity), `preset.rs` (`Tone`, `ToneError`, `Preset`, validation `1000..=6500 K` / `[0.15, 1.00]`, smoothstep mired interpolation), and encapsulated `Ramp` (`Ramp::new`, `Ramp::from_tone`, private `r/g/b`, `r()/g()/b()` accessors, `from_raw_for_test` behind `testing`). `Ramp::identity` keeps clamping `len < 2` to `2`.
+- Resolved deferred QA R04 with regression eval [q0004_ramp_rejects_ragged_channels.rs](../crates/ezeyes-core/tests/q0004_ramp_rejects_ragged_channels.rs) and updated `testing.rs`, `q0003`, and `t0000` callsites.
+- **Note for Research/QA:** Upstream `jonls/redshift` `src/colorramp.c` (Ingo Thies, 2013) differs slightly from the summary table in `docs/research/blue-light-science.md` §6.2 at `3500 K` (`0.7799, 0.5464` vs `0.7726, 0.5516`), `4500 K` (`0.8686, 0.7369` vs `0.8524, 0.7227`), and `5000 K` (`0.9020, 0.8147` vs `0.8809, 0.7904`). `color.rs` uses the verbatim upstream `jonls/redshift` table.
+- Local verification (Windows x86_64 MSVC, stable Rust 1.98.1): `cargo fmt --all -- --check` (pass), `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` (pass), `cargo test --locked --workspace --all-features` (23 passed: 5 regressions, 1 smoke, 12 presets, 1 q0004, 4 ramp; 0 failed), `cargo test --locked -p ezeyes-core` (15 passed, default features), `python scripts/check.py` `file-size`/`architecture`/`just-recipes`/`line-endings` (all OK).
+- State: `F001` set to `active`; QA to verify and flip to `passing`.
+
 ## 2026-12-20 — Harness initialization
 
 - Harness and compilable scaffolding are in place. Product capabilities remain unimplemented. See [architecture](architecture.md), [ADR-0001](adr/0001-stack.md) and [file ownership](team.md). Initial branch `main` has no commits; initialization and QA fixes are requested without a commit.
