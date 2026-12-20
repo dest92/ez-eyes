@@ -8,6 +8,10 @@ license.workspace = true
 [dependencies]
 ezeyes-core.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = "0.31.15"
+wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
+
 [dev-dependencies]
 ezeyes-core = { workspace = true, features = ["testing"] }
 
