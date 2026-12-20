@@ -78,5 +78,16 @@ pub const fn check_exit_code(code: u32) -> Result<(), ezeyes_core::Error> {
     }
 }
 
+/// Generates an unpredictable temporary filename using a randomized hash suffix.
+#[must_use]
+pub fn temp_file_name(prefix: &str, seq: u64) -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::BuildHasher;
+
+    let rand_a = RandomState::new().hash_one(seq);
+    let rand_b = RandomState::new().hash_one((std::process::id(), seq));
+    format!("{prefix}-{rand_a:016x}{rand_b:016x}")
+}
+
 #[cfg(target_os = "linux")]
 pub mod x11;
