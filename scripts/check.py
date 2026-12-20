@@ -58,6 +58,32 @@ def line_endings():
     return violations
 
 
+def spec_names():
+    """Eval q0006: enforce lowercase spec filenames and forbid case-insensitive collisions."""
+    specs_dir = ROOT / "docs" / "specs"
+    pattern = re.compile(r"^f[0-9]{3}-[a-z0-9-]+\.md$")
+    seen = {}
+    violations = []
+    for path in repo_files():
+        if path.parent != specs_dir:
+            continue
+        name = path.name
+        folded = name.casefold()
+        if folded in seen:
+            violations.append(
+                f"{path.relative_to(ROOT)}: case-insensitive collision with {seen[folded]}."
+            )
+        else:
+            seen[folded] = name
+        if name == "TEMPLATE.md":
+            continue
+        if not pattern.fullmatch(name):
+            violations.append(
+                f"{path.relative_to(ROOT)}: invalid spec name; expected lowercase fNNN-slug.md (or TEMPLATE.md)."
+            )
+    return violations
+
+
 def just_recipes():
     """Eval q0001: every 'just <recipe>' in AGENTS.md exists in justfile and check-all runs deterministic."""
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
@@ -104,6 +130,7 @@ def main():
         "architecture": architecture,
         "just-recipes": just_recipes,
         "line-endings": line_endings,
+        "spec-names": spec_names,
     }
     parser.add_argument("check", choices=checks)
     args = parser.parse_args()
