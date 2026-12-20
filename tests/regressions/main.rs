@@ -24,6 +24,8 @@ mod q0029_sec_config_rejects_oversized;
 mod q0030_sec_config_save_no_predictable_tmp;
 mod q0031_sec_config_schema_and_entry_cap;
 mod q0032_sec_brightness_floor;
+mod q0033_sec_tone_interpolate_nan;
+mod q0034_sec_panic_shutdown_wakes;
 mod t0000_restore_after_failed_apply;
 mod t0001_max_display_id;
 mod t0002_clock_overflow;
