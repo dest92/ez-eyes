@@ -13,8 +13,8 @@ use std::time::Duration;
 fn q0034_sec_panic_shutdown_wakes() {
     let (writer, rx) = WriterHandle::new();
     let (evt_tx, evt_rx) = mpsc::sync_channel(8);
-    let gamma = FakeGamma::new(vec![1]);
-    let clock = FakeClock::new(Duration::ZERO);
+    let gamma = FakeGamma::new(&[1], 4);
+    let clock = FakeClock::at(0);
     let Ok(engine) = Engine::new(gamma, clock, 4) else {
         panic!("engine init");
     };
