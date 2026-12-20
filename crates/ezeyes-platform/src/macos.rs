@@ -76,10 +76,13 @@ fn restore_all_snapshots(
     snaps: &Snapshots,
     mut set: impl FnMut(u32, &Table) -> Result<(), Error>,
 ) -> bool {
-    snaps
-        .ids()
-        .into_iter()
-        .any(|id| snaps.get(id).is_some_and(|o| set(id, o).is_err()))
+    let mut failed = false;
+    for id in snaps.ids() {
+        if snaps.get(id).is_some_and(|o| set(id, o).is_err()) {
+            failed = true;
+        }
+    }
+    failed
 }
 
 #[cfg(target_os = "macos")]
