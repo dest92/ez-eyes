@@ -8,6 +8,9 @@ license.workspace = true
 [dependencies]
 ezeyes-core.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGDirectDisplay", "CGError"] }
+
 [dev-dependencies]
 ezeyes-core = { workspace = true, features = ["testing"] }
 
