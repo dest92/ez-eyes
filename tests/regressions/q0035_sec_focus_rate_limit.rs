@@ -26,8 +26,8 @@ fn q0035_sec_focus_rate_limit() {
         FOCUS_MIN_INTERVAL
     ));
 
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../crates/ezeyes-platform/src/windows_gdi.rs");
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/ezeyes-platform/src/windows_gdi.rs");
     let src = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read windows_gdi.rs: {e}"));
     assert!(
         src.contains("ERROR_ALREADY_EXISTS"),

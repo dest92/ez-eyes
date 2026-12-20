@@ -6,8 +6,8 @@ use std::path::Path;
 
 #[test]
 fn q0027_sec_monitor_enum_safety_guard() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../crates/ezeyes-platform/src/windows_gdi.rs");
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/ezeyes-platform/src/windows_gdi.rs");
     let src = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read windows_gdi.rs: {e}"));
     let Some(idx) = src.find("unsafe extern \"system\" fn monitor_enum_proc") else {
         panic!("monitor_enum_proc not found");
