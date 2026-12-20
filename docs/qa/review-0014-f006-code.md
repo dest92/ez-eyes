@@ -43,3 +43,30 @@ Overall very clean and well-structured (`objc2-core-graphics` `0.3.2`, compiler-
 - `unsafe` isolation (`mod imp::ffi` only, `#![deny(clippy::undocumented_unsafe_blocks)]`, `// SAFETY:` comments): **OK**
 - No production `unwrap`/`expect`/`panic`, zero speculative traits: **OK**
 - Restoration guarantee in `Drop`: **FAIL (`F6C-01`)**
+
+## Round 2
+
+- **Date:** 2026-12-20
+- **Branch / Commits:** `feat/f006-macos` (`e453205` `q0007` test -> `ec3cf71` fix -> `0a58724` merge `main`)
+- **Verdict:** **PASS**
+
+| ID | Status | Verification |
+| --- | --- | --- |
+| F6C-01 | **FIXED** | Extracted `restore_all_snapshots` using a `for` loop (no `.any(...)` short-circuit) so every captured display is attempted before falling back to `ffi::restore_all()`. Verified by `macos::tests::f006_drop_attempts_all_displays` (test commit `e453205` strictly precedes fix `ec3cf71`). |
+| F6C-02 | **FIXED** | Unit tests extracted to `src/macos_tests.rs`; `macos.rs` reduced from 297 to **240 lines**. |
+
+### Round 2 Gates
+
+| Command | Exit code | Result |
+| --- | :---: | --- |
+| `cargo fmt --all -- --check` | `0` | Clean |
+| `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` | `0` | Clean |
+| `cargo clippy --locked -p ezeyes-platform --all-targets --all-features --target aarch64-apple-darwin -- -D warnings` | `0` | Clean |
+| `cargo test --locked --workspace --all-features` | `0` | 95 passed (`macos::tests`: 8 incl. `f006_drop_attempts_all_displays`), 0 failed, 5 ignored |
+| `python scripts/check.py` (all 5 checks) | `0` | `file-size`, `architecture`, `just-recipes`, `line-endings`, `spec-names`: all OK |
+
+### Cross-Cutting Finding (Non-blocking for F006)
+
+- **XPLAT-01 (`minor`):** On non-Windows targets (macOS/Linux), `crates/ezeyes-platform/src/lib.rs:14-18` falls back to `local_utc_offset_secs() -> 0` (UTC), reintroducing `F8C-01` outside Windows. Track as a dedicated follow-up issue/eval for Unix local timezone offset.
+
+Ready to merge.
