@@ -30,7 +30,6 @@ impl Snapshots {
     fn get(&self, id: u32) -> Option<&Table> {
         self.0.get(&id)
     }
-    #[cfg(target_os = "macos")]
     fn ids(&self) -> Vec<u32> {
         self.0.keys().copied().collect()
     }
@@ -73,11 +72,21 @@ fn restore_plan<'a>(
         .ok_or(Error::NoDisplay)
 }
 
+fn restore_all_snapshots(
+    snaps: &Snapshots,
+    mut set: impl FnMut(u32, &Table) -> Result<(), Error>,
+) -> bool {
+    snaps
+        .ids()
+        .into_iter()
+        .any(|id| snaps.get(id).is_some_and(|o| set(id, o).is_err()))
+}
+
 #[cfg(target_os = "macos")]
 mod imp {
     use super::{
-        Error, Snapshots, Table, map_cg_error, normalize_display_ids, restore_plan,
-        u16_to_f32_table, validate_ramp,
+        Error, Snapshots, Table, map_cg_error, normalize_display_ids, restore_all_snapshots,
+        restore_plan, u16_to_f32_table, validate_ramp,
     };
     use ezeyes_core::{Gamma, Ramp};
 
@@ -216,12 +225,7 @@ mod imp {
 
     impl Drop for MacosGamma {
         fn drop(&mut self) {
-            let failed = self.snapshots.ids().into_iter().any(|id| {
-                self.snapshots
-                    .get(id)
-                    .is_some_and(|o| ffi::set_table(id, o).is_err())
-            });
-            if failed {
+            if restore_all_snapshots(&self.snapshots, ffi::set_table) {
                 ffi::restore_all();
             }
         }
@@ -229,69 +233,5 @@ mod imp {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        Error, Snapshots, Table, map_cg_error, normalize_display_ids, restore_plan,
-        u16_to_f32_table, validate_ramp,
-    };
-
-    fn tbl(g: f32, b: f32) -> Table {
-        Table(vec![0.0, 1.0], vec![0.0, g], vec![0.0, b])
-    }
-    #[test]
-    fn deduplicate_and_sort_display_ids() {
-        assert_eq!(normalize_display_ids(&[42, 7, 42, 1, 7]), vec![1, 7, 42]);
-        assert!(normalize_display_ids(&[]).is_empty());
-    }
-    #[test]
-    fn validate_ramp_rejects_bad_lengths() {
-        for (r, g, b, c) in [
-            (256, 255, 256, 256),
-            (256, 256, 255, 256),
-            (1, 1, 1, 1),
-            (0, 0, 0, 0),
-        ] {
-            assert_eq!(validate_ramp(r, g, b, c), Err(Error::BadRamp));
-        }
-        assert_eq!(validate_ramp(128, 128, 128, 256), Err(Error::BadRamp));
-    }
-    #[test]
-    fn validate_ramp_accepts_matching_capacity() {
-        assert_eq!(validate_ramp(2, 2, 2, 2), Ok(()));
-        assert_eq!(validate_ramp(256, 256, 256, 256), Ok(()));
-    }
-    #[test]
-    fn u16_to_f32_table_endpoints_and_monotonic() {
-        let out = u16_to_f32_table(&[0, 16_384, 32_768, u16::MAX]);
-        assert_eq!(out.first().copied(), Some(0.0));
-        assert_eq!(out.last().copied(), Some(1.0));
-        assert!(out.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
-        assert!(out.windows(2).all(|w| w.first() <= w.get(1)));
-    }
-    #[test]
-    fn capture_once_preserves_original_snapshot() {
-        let (mut snaps, orig) = (Snapshots::default(), tbl(0.9, 0.8));
-        snaps.record_if_absent(1, orig.clone());
-        snaps.record_if_absent(1, tbl(0.4, 0.3));
-        assert_eq!(snaps.get(1), Some(&orig));
-        snaps.remove(1);
-        assert!(!snaps.has(1));
-    }
-    #[test]
-    fn restore_is_idempotent_and_checks_display() {
-        let (mut snaps, orig) = (Snapshots::default(), tbl(0.95, 0.85));
-        snaps.record_if_absent(10, orig.clone());
-        assert_eq!(restore_plan(&snaps, &[10, 20], 10), Ok(Some(&orig)));
-        assert_eq!(restore_plan(&snaps, &[10, 20], 10), Ok(Some(&orig)));
-        assert_eq!(restore_plan(&snaps, &[10, 20], 20), Ok(None));
-        assert_eq!(restore_plan(&snaps, &[10, 20], 99), Err(Error::NoDisplay));
-    }
-    #[test]
-    fn map_cg_error_codes() {
-        assert_eq!(map_cg_error(1011), Error::NoDisplay);
-        assert_eq!(map_cg_error(1007), Error::BadRamp);
-        for c in [1000, 1001, 1004, 1006] {
-            assert_eq!(map_cg_error(c), Error::Unsupported);
-        }
-    }
-}
+#[path = "macos_tests.rs"]
+mod tests;
