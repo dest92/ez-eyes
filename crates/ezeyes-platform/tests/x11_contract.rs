@@ -1,4 +1,4 @@
-//! Opt-in X11 XRandR hardware contract test.
+//! Opt-in X11 `XRandR` hardware contract test.
 
 #[cfg(target_os = "linux")]
 #[test]
@@ -8,9 +8,7 @@ fn x11_contract() -> Result<(), String> {
     use ezeyes_platform::x11::X11Gamma;
 
     let mut backend = X11Gamma::connect().map_err(|e| format!("connect: {e:?}"))?;
-    let ids = backend
-        .displays()
-        .map_err(|e| format!("displays: {e:?}"))?;
+    let ids = backend.displays().map_err(|e| format!("displays: {e:?}"))?;
     let id = *ids.first().ok_or("no active CRTC found")?;
     let len = backend
         .gamma_size(id)
