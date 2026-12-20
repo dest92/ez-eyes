@@ -57,6 +57,14 @@ cross:
 toolchain:
     {{python}} scripts/check.py toolchain
 
+release-check:
+    {{python}} scripts/check.py release
+
+installer:
+    cargo build --locked --release -p ezeyes
+    @if ("{{os()}}" -ne "windows") { Write-Error "just installer is Windows-only."; exit 1 }
+    @$iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source; if (-not $iscc -and (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' }; if (-not $iscc -and (Test-Path "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe")) { $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" }; if (-not $iscc) { Write-Error "ISCC.exe not found. Install Inno Setup 6 (e.g. winget install JRSoftware.InnoSetup)."; exit 1 }; $ver = {{python}} -c "import sys; sys.path.insert(0, 'scripts'); import check; print(check.workspace_version())"; & $iscc "/DAppVersion=$ver" packaging\windows\ezeyes.iss
+
 deny:
     cargo deny --locked check
 

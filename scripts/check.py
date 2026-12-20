@@ -132,6 +132,76 @@ def toolchain():
     return ["rust-toolchain.toml: channel must be an exact version such as \"1.100.1\", not a moving channel."]
 
 
+def workspace_version():
+    text = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+    in_ws_pkg = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("["):
+            in_ws_pkg = stripped == "[workspace.package]"
+            continue
+        if in_ws_pkg:
+            match = re.match(r'^version\s*=\s*"([^"]+)"', stripped)
+            if match:
+                return match.group(1)
+    return None
+
+
+def release():
+    """Eval f013: verify installer version, pinned workflow toolchain, --locked, permissions, and notes."""
+    violations = []
+    version = workspace_version()
+    if not version:
+        return ["Cargo.toml: missing [workspace.package] version."]
+
+    iss_path = ROOT / "packaging" / "windows" / "ezeyes.iss"
+    if not iss_path.is_file():
+        violations.append("packaging/windows/ezeyes.iss: missing Inno Setup script.")
+    else:
+        iss_text = iss_path.read_text(encoding="utf-8")
+        ver_match = re.search(
+            r'#define\s+AppVersion\s+"([^"]+)"', iss_text
+        )
+        if not ver_match:
+            violations.append("packaging/windows/ezeyes.iss: missing default #define AppVersion \"...\".")
+        elif ver_match.group(1) != version:
+            violations.append(
+                f"packaging/windows/ezeyes.iss: AppVersion \"{ver_match.group(1)}\" does not match Cargo.toml \"{version}\"."
+            )
+        if "PrivilegesRequired=lowest" not in iss_text:
+            violations.append("packaging/windows/ezeyes.iss: must set PrivilegesRequired=lowest for per-user install.")
+        if "Flags: unchecked" not in iss_text:
+            violations.append("packaging/windows/ezeyes.iss: optional autostart task must have Flags: unchecked.")
+
+    wf_path = ROOT / ".github" / "workflows" / "release.yml"
+    if not wf_path.is_file():
+        violations.append(".github/workflows/release.yml: missing release workflow.")
+    else:
+        wf_text = wf_path.read_text(encoding="utf-8")
+        tc_text = (ROOT / "rust-toolchain.toml").read_text(encoding="utf-8")
+        tc_match = re.search(r'^channel\s*=\s*"([^"]+)"', tc_text, re.MULTILINE)
+        pinned_tc = tc_match.group(1) if tc_match else ""
+        if not pinned_tc or f"dtolnay/rust-toolchain@{pinned_tc}" not in wf_text:
+            violations.append(
+                f".github/workflows/release.yml: must pin dtolnay/rust-toolchain@{pinned_tc or '<version>'}."
+            )
+        if "cargo build --locked --release -p ezeyes" not in wf_text:
+            violations.append(
+                ".github/workflows/release.yml: must run 'cargo build --locked --release -p ezeyes'."
+            )
+        perms = re.findall(r"^\s*([a-z-]+):\s*(read|write)\s*$", wf_text, re.MULTILINE)
+        if perms != [("contents", "write")]:
+            violations.append(
+                f".github/workflows/release.yml: permissions must be 'contents: write' only (found {perms})."
+            )
+
+    notes_path = ROOT / "docs" / "release-notes" / f"{version}.md"
+    if not notes_path.is_file():
+        violations.append(f"docs/release-notes/{version}.md: missing release notes for version {version}.")
+
+    return violations
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     checks = {
@@ -141,6 +211,7 @@ def main():
         "line-endings": line_endings,
         "spec-names": spec_names,
         "toolchain": toolchain,
+        "release": release,
     }
     parser.add_argument("check", choices=checks)
     args = parser.parse_args()
