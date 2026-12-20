@@ -16,7 +16,7 @@
         "F001"
       ],
       "verification": "cargo test --locked -p ezeyes-core -p ezeyes; cover snapshot, success, partial failures, cancellation and restoration.",
-      "state": "not_started",
+      "state": "active",
       "evidence": []
     },
     {
@@ -67,7 +67,7 @@
         "F002"
       ],
       "verification": "cargo test --locked -p ezeyes-core -p ezeyes; use controlled Clock, roundtrip, time changes and cancellation tests.",
-      "state": "not_started",
+      "state": "active",
       "evidence": []
     },
     {

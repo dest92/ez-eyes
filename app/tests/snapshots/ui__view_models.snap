@@ -1,0 +1,73 @@
+---
+source: app/tests/ui.rs
+assertion_line: 223
+expression: models
+---
+[
+    (
+        "pending",
+        ViewModel {
+            enabled: true,
+            status: "pending",
+            selected_label: "Evening",
+            draft_kelvin: 3500,
+            draft_brightness_pct: 65,
+            confirmed_kelvin: None,
+            confirmed_brightness_pct: None,
+            error: None,
+            window_open: false,
+        },
+    ),
+    (
+        "applied",
+        ViewModel {
+            enabled: true,
+            status: "applied",
+            selected_label: "Evening",
+            draft_kelvin: 3500,
+            draft_brightness_pct: 65,
+            confirmed_kelvin: Some(
+                3500,
+            ),
+            confirmed_brightness_pct: Some(
+                65,
+            ),
+            error: None,
+            window_open: false,
+        },
+    ),
+    (
+        "paused",
+        ViewModel {
+            enabled: false,
+            status: "paused",
+            selected_label: "Evening",
+            draft_kelvin: 3500,
+            draft_brightness_pct: 65,
+            confirmed_kelvin: None,
+            confirmed_brightness_pct: None,
+            error: None,
+            window_open: false,
+        },
+    ),
+    (
+        "failed",
+        ViewModel {
+            enabled: true,
+            status: "failed",
+            selected_label: "Evening",
+            draft_kelvin: 3500,
+            draft_brightness_pct: 65,
+            confirmed_kelvin: Some(
+                3500,
+            ),
+            confirmed_brightness_pct: Some(
+                65,
+            ),
+            error: Some(
+                "unsupported display",
+            ),
+            window_open: false,
+        },
+    ),
+]
