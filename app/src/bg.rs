@@ -1,8 +1,8 @@
 //! Lightweight background bridges for debounce, writer events, and schedule ticks.
 
-use ezeyes::ui::{DEBOUNCE, Msg};
+use ezeyes::ui::{DEBOUNCE, Msg, local_secs_at};
 use ezeyes::worker::WriterEvent;
-use ezeyes_core::{Clock, local_secs_of_day};
+use ezeyes_core::Clock;
 use iced::futures::channel::mpsc as async_mpsc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
@@ -20,10 +20,10 @@ impl Clock for SystemClock {
     }
 }
 
-/// Returns current local seconds of day (currently UTC offset 0).
+/// Returns current local seconds of day using the OS local UTC offset.
 #[must_use]
 pub fn current_local_secs() -> u32 {
-    local_secs_of_day(SystemClock.now(), 0)
+    local_secs_at(&SystemClock, ezeyes_platform::local_utc_offset_secs)
 }
 
 #[derive(Default)]

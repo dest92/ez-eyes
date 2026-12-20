@@ -15,23 +15,6 @@ pub fn settings_view(state: &State) -> Element<'_, Msg> {
     let tokens = theme::tokens(variant);
     let vm = view_model(state);
 
-    let confirmed_text = match (vm.confirmed_kelvin, vm.confirmed_brightness_pct) {
-        (Some(k), Some(b)) => format!("Applied: {k} K · {b}%"),
-        _ => "Applied: original display".to_string(),
-    };
-
-    let status_line = text(format!("Status: {}  |  {confirmed_text}", vm.status))
-        .size(theme::TYPE_SCALE.caption)
-        .color(tokens.text_muted);
-
-    let header = column![
-        text("ezeyes")
-            .size(theme::TYPE_SCALE.heading)
-            .color(tokens.text),
-        status_line,
-    ]
-    .spacing(theme::SPACE_XS);
-
     let toggle = row![
         toggler(vm.enabled)
             .label(if vm.enabled {
@@ -48,47 +31,15 @@ pub fn settings_view(state: &State) -> Element<'_, Msg> {
     .spacing(theme::SPACE_LG)
     .align_y(Alignment::Center);
 
-    let presets = container(
-        row![
-            preset_btn(variant, "Day", Preset::Day, vm.selected_label == "Day"),
-            preset_btn(
-                variant,
-                "Evening",
-                Preset::Evening,
-                vm.selected_label == "Evening"
-            ),
-            preset_btn(
-                variant,
-                "Night",
-                Preset::Night,
-                vm.selected_label == "Night"
-            ),
-            preset_btn(
-                variant,
-                "Late night",
-                Preset::LateNight,
-                vm.selected_label == "Late night"
-            ),
-        ]
-        .spacing(theme::SPACE_SM),
-    )
-    .padding(theme::SPACE_SM)
-    .style(move |_theme| theme::section_card_style(variant));
-
-    let sliders = container(
-        column![
-            kelvin_slider(variant, vm.draft_kelvin),
-            brightness_slider(variant, vm.draft_brightness_pct),
-        ]
-        .spacing(theme::SPACE_MD),
-    )
-    .padding(theme::SPACE_MD)
-    .style(move |_theme| theme::section_card_style(variant));
-
-    let mut content = column![header, toggle, presets, sliders]
-        .spacing(theme::SPACE_MD)
-        .padding(theme::SPACE_LG)
-        .width(Length::Fill);
+    let mut content = column![
+        header_section(variant, &vm),
+        toggle,
+        presets_card(variant, vm.selected_label),
+        sliders_card(variant, vm.draft_kelvin, vm.draft_brightness_pct),
+    ]
+    .spacing(theme::SPACE_MD)
+    .padding(theme::SPACE_LG)
+    .width(Length::Fill);
 
     if let Some(err) = vm.error {
         content = content.push(
@@ -102,6 +53,62 @@ pub fn settings_view(state: &State) -> Element<'_, Msg> {
         .width(Length::Fill)
         .height(Length::Fill)
         .into()
+}
+
+fn header_section(variant: Variant, vm: &crate::ui::ViewModel) -> Element<'static, Msg> {
+    let tokens = theme::tokens(variant);
+    let confirmed_text = match (vm.confirmed_kelvin, vm.confirmed_brightness_pct) {
+        (Some(k), Some(b)) => format!("Applied: {k} K · {b}%"),
+        _ => "Applied: original display".to_string(),
+    };
+    column![
+        text("ezeyes")
+            .size(theme::TYPE_SCALE.heading)
+            .color(tokens.text),
+        text(format!("Status: {}  |  {confirmed_text}", vm.status))
+            .size(theme::TYPE_SCALE.caption)
+            .color(tokens.text_muted),
+    ]
+    .spacing(theme::SPACE_XS)
+    .into()
+}
+
+fn presets_card(variant: Variant, selected_label: &'static str) -> Element<'static, Msg> {
+    container(
+        row![
+            preset_btn(variant, "Day", Preset::Day, selected_label == "Day"),
+            preset_btn(
+                variant,
+                "Evening",
+                Preset::Evening,
+                selected_label == "Evening"
+            ),
+            preset_btn(variant, "Night", Preset::Night, selected_label == "Night"),
+            preset_btn(
+                variant,
+                "Late night",
+                Preset::LateNight,
+                selected_label == "Late night"
+            ),
+        ]
+        .spacing(theme::SPACE_SM),
+    )
+    .padding(theme::SPACE_SM)
+    .style(move |_theme| theme::section_card_style(variant))
+    .into()
+}
+
+fn sliders_card(variant: Variant, kelvin: u16, brightness_pct: u8) -> Element<'static, Msg> {
+    container(
+        column![
+            kelvin_slider(variant, kelvin),
+            brightness_slider(variant, brightness_pct),
+        ]
+        .spacing(theme::SPACE_MD),
+    )
+    .padding(theme::SPACE_MD)
+    .style(move |_theme| theme::section_card_style(variant))
+    .into()
 }
 
 fn kelvin_slider(variant: Variant, kelvin: u16) -> Element<'static, Msg> {

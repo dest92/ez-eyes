@@ -160,8 +160,10 @@ impl WriterHandle {
         if self.shutdown.load(Ordering::Acquire) {
             return false;
         }
-        let ok = self.cmd_tx.send(cmd).is_ok();
-        self.preview.mark_dirty_and_notify();
+        let ok = self.cmd_tx.try_send(cmd).is_ok();
+        if ok {
+            self.preview.mark_dirty_and_notify();
+        }
         ok
     }
 }

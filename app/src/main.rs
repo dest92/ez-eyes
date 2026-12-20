@@ -148,11 +148,16 @@ fn run_cmd(app: &mut App, cmd: &Cmd) -> Task<Msg> {
             preview: false,
             generation,
         } => {
-            let _ = app.writer.send_apply(*generation, *tone);
+            if !app.writer.send_apply(*generation, *tone) {
+                app.ui.pending = None;
+                app.ui.error = Some("Writer is busy; please try again".to_string());
+            }
             Task::none()
         }
         Cmd::Restore => {
-            let _ = app.writer.send_restore();
+            if !app.writer.send_restore() {
+                app.ui.error = Some("Writer is busy; please try again".to_string());
+            }
             Task::none()
         }
         Cmd::SchedulePreview => {

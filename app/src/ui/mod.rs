@@ -4,4 +4,4 @@ mod state;
 pub mod theme;
 pub mod view;
 
-pub use state::{Cmd, DEBOUNCE, Msg, State, ViewModel, update, view_model};
+pub use state::{Cmd, DEBOUNCE, Msg, State, ViewModel, local_secs_at, update, view_model};

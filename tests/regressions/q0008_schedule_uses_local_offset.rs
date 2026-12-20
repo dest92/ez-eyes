@@ -35,6 +35,6 @@ fn q0008_schedule_uses_local_offset() {
         c,
         Cmd::Apply { tone, preview: false, .. } if *tone == expected
     )));
-    let utc_secs = u32::try_from(Duration::from_secs(20 * 3600).as_secs()).unwrap_or(0);
+    let utc_secs = u32::try_from(Duration::from_hours(20).as_secs()).unwrap_or(0);
     assert_ne!(expected, cfg.schedule.tone_at_secs(utc_secs));
 }
