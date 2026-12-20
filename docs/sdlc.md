@@ -21,6 +21,7 @@ The issue is the work contract. Update [progress.md](progress.md) at role/sessio
 
 - [ ] An approved spec exists and every acceptance criterion maps to a test that was written before the code.
 - [ ] Acceptance behavior works within scope and relevant tests cover it.
+- [ ] Platform-facing changes are verified on a real machine with production values (every preset, not only mild samples) through the opt-in hardware evals before a platform is called working.
 - [ ] The mandatory regression rule is satisfied and its evals pass.
 - [ ] `just check-all` and the CI matrix pass. Follow the [testing strategy](testing.md) for applicable test levels and hardware evidence.
 - [ ] Independent review and QA verify normal entry points and applicable invariants. Record commands, exit codes, environment and evidence, including relevant performance measurements.
