@@ -29,6 +29,11 @@ impl Tone {
         kelvin: 6500,
         brightness: 1.0,
     };
+    /// Gentle daytime warmth (`5800 K`, `100%` brightness).
+    pub const SOFT: Self = Self {
+        kelvin: 5800,
+        brightness: 1.0,
+    };
     /// Evening / sunset (`3500 K`, `65%` brightness).
     pub const EVENING: Self = Self {
         kelvin: 3500,
@@ -119,6 +124,7 @@ impl Tone {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Preset {
     Day,
+    Soft,
     Evening,
     Night,
     LateNight,
@@ -130,6 +136,7 @@ impl Preset {
     pub const fn tone(self) -> Tone {
         match self {
             Self::Day => Tone::DAY,
+            Self::Soft => Tone::SOFT,
             Self::Evening => Tone::EVENING,
             Self::Night => Tone::NIGHT,
             Self::LateNight => Tone::LATE_NIGHT,

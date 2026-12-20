@@ -62,6 +62,7 @@ impl Tray {
 fn build_menu() -> Result<(Menu, Arc<BTreeMap<tray_icon::menu::MenuId, Msg>>), String> {
     let menu = Menu::new();
     let day = MenuItem::new("Day (6500 K)", true, None);
+    let soft = MenuItem::new(ezeyes::messages::Notice::TraySoft.text(), true, None);
     let evening = MenuItem::new("Evening (3500 K)", true, None);
     let night = MenuItem::new("Night (2700 K)", true, None);
     let late = MenuItem::new("Late night (1900 K)", true, None);
@@ -71,6 +72,7 @@ fn build_menu() -> Result<(Menu, Arc<BTreeMap<tray_icon::menu::MenuId, Msg>>), S
 
     let mut actions = BTreeMap::new();
     actions.insert(day.id().clone(), Msg::TrayPreset(Preset::Day));
+    actions.insert(soft.id().clone(), Msg::TrayPreset(Preset::Soft));
     actions.insert(evening.id().clone(), Msg::TrayPreset(Preset::Evening));
     actions.insert(night.id().clone(), Msg::TrayPreset(Preset::Night));
     actions.insert(late.id().clone(), Msg::TrayPreset(Preset::LateNight));
@@ -78,8 +80,9 @@ fn build_menu() -> Result<(Menu, Arc<BTreeMap<tray_icon::menu::MenuId, Msg>>), S
     actions.insert(settings.id().clone(), Msg::TrayOpenSettings);
     actions.insert(quit.id().clone(), Msg::TrayQuit);
 
-    let items: [&dyn tray_icon::menu::IsMenuItem; 9] = [
+    let items: [&dyn tray_icon::menu::IsMenuItem; 10] = [
         &day,
+        &soft,
         &evening,
         &night,
         &late,

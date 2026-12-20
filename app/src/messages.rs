@@ -34,6 +34,7 @@ pub enum Notice {
     AppliedOriginal,
     FollowingSchedule,
     ManualMode,
+    TraySoft,
 }
 
 impl Notice {
@@ -68,6 +69,7 @@ impl Notice {
             Self::AppliedOriginal => "Applied: original display",
             Self::FollowingSchedule => "Following schedule",
             Self::ManualMode => "Manual",
+            Self::TraySoft => "Soft (5800 K)",
         }
     }
 }

@@ -67,7 +67,8 @@ Preset chips and preview bars display a small **tone swatch** derived directly f
 
 | Preset | Kelvin | Target brightness | Linear RGB (`kelvin_to_rgb`) | Notes |
 | --- | :---: | :---: | :---: | --- |
-| **Day** | `6500 K` | `100%` | `(1.000, 1.000, 1.000)` | Exact D65 reference point (swatch only, not a UI role token) |
+| **Day** | `6500 K` | `100%` | `(1.000, 1.000, 1.000)` | Exact D65 reference point (no filter; swatch only, not a UI role token) |
+| **Soft** | `5800 K` | `100%` | `(1.000, 0.959, 0.919)` | Gentle daytime warmth; accepted directly on stock Windows |
 | **Evening** | `3500 K` | `65%` | `(1.000, 0.780, 0.546)` | Gentle warm shift for late afternoon |
 | **Night** | `2700 K` | `40%` | `(1.000, 0.676, 0.348)` | Below AMA 3000 K evening threshold |
 | **Late night** | `1900 K` | `20%` | `(1.000, 0.519, 0.000)` | `B = 0.0`; deepest warm preset |
@@ -133,7 +134,7 @@ Keep motion calm, functional, and brief. No decorative bounce, pulse, or idle lo
 ## 7. Component Specifications
 
 ### Preset button / chip (`preset_chip_style`)
-- Contains: small tone swatch (`12 × 12 px` circle with `1 px` border) + concise label (`Day`, `Evening`, `Night`, `Late night`).
+- Contains: small tone swatch (`12 × 12 px` circle with `1 px` border) + concise label (`Day`, `Soft`, `Evening`, `Night`, `Late night`).
 - **Idle:** `surface_raised` fill, `1 px` `border`, `text` label.
 - **Selected (active):** `accent` fill, `2 px` `accent_warm` border, `surface` label (both **border weight** and **luminance** change for CVD clarity).
 - **Hovered:** `surface_raised` fill, `2 px` `accent_warm` border, `text` label.
@@ -160,7 +161,7 @@ Keep motion calm, functional, and brief. No decorative bounce, pulse, or idle lo
 Short, plain, verb-first. Keep status read-only and explicit:
 - Status line (disabled/non-clickable): `ezeyes — Evening (3500 K, 65%)` or `ezeyes — Paused`
 - Toggle action: `Pause filter` / `Resume filter`
-- Quick presets submenu: `Day (6500 K)`, `Evening (3500 K)`, `Night (2700 K)`, `Late night (1900 K)`
+- Quick presets submenu: `Day (6500 K)`, `Soft (5800 K)`, `Evening (3500 K)`, `Night (2700 K)`, `Late night (1900 K)`
 - Window action: `Open settings`
 - Exit action: `Quit (restore screen)`
 

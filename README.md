@@ -21,6 +21,7 @@ A lightweight, cross-platform blue-light filter written in Rust (edition 2024) a
 | Preset | Color Temperature | Brightness |
 | --- | :---: | :---: |
 | Day | 6500 K | 100% |
+| Soft | 5800 K | 100% |
 | Evening | 3500 K | 65% |
 | Night | 2700 K | 40% |
 | Late night | 1900 K | 20% |

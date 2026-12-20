@@ -1,6 +1,6 @@
 //! Issue: Day (6500 K / 100%) is identity (no filter), leaving no gentle daytime warmth preset.
-//! Root cause: only Day, Evening, Night, and LateNight presets existed.
-//! Fixed in: feat/soft-preset (adds Preset::Soft at 5800 K / 100% brightness).
+//! Root cause: only Day, Evening, Night, and `LateNight` presets existed.
+//! Fixed in: feat/soft-preset (adds `Preset::Soft` at 5800 K / 100% brightness).
 
 use ezeyes::worker::{WriterEvent, WriterHandle, run};
 use ezeyes_core::testing::{FakeClock, FakeGamma};
@@ -19,7 +19,10 @@ fn q0023_soft_preset_is_visible_and_accepted() {
         panic!("soft ramp should build");
     };
     let identity = Ramp::identity(256);
-    assert_ne!(ramp, identity, "Soft ramp must differ visibly from identity");
+    assert_ne!(
+        ramp, identity,
+        "Soft ramp must differ visibly from identity"
+    );
 
     // Stock Windows-like threshold matching q0016_rejected_ramp_degrades_to_strongest_accepted.
     let max_dev = 23_000_u16;
