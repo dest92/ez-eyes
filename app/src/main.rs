@@ -16,7 +16,7 @@ use ezeyes::ui::{self, Cmd, Msg, State, view as ui_view};
 use ezeyes::worker::WriterHandle;
 use iced::futures::channel::mpsc as async_mpsc;
 use iced::futures::stream;
-use iced::{Element, Subscription, Task, Theme, window};
+use iced::{Element, Subscription, Task, window};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -80,8 +80,9 @@ fn main() {
 
     let boot_fn = move || boot(open_window);
     if let Err(err) = iced::daemon(boot_fn, update, view)
-        .title(title)
-        .theme(app_theme)
+        .title(|_app: &App, _| "ezeyes".to_string())
+        .theme(|_app: &App, _| theme::iced_theme(Variant::default()))
+        .font(theme::DISPLAY_FONT_BYTES)
         .subscription(subscription)
         .run()
     {
@@ -120,6 +121,8 @@ fn load_initial_ui() -> (Option<PathBuf>, State) {
 }
 
 fn boot(open_on_start: bool) -> (App, Task<Msg>) {
+    // Only the Windows tray path records an init error on the state.
+    #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
     let (config_path, mut ui_state) = load_initial_ui();
 
     let (writer, writer_rx) = WriterHandle::new();
@@ -264,24 +267,22 @@ fn view(app: &App, _window: window::Id) -> Element<'_, Msg> {
     ui_view::settings_view(&app.ui)
 }
 
-fn app_theme(_app: &App, _window: window::Id) -> Theme {
-    theme::iced_theme(Variant::default())
-}
-
-fn title(_app: &App, _window: window::Id) -> String {
-    "ezeyes".to_string()
-}
-
 fn subscription(app: &App) -> Subscription<Msg> {
     let close = window::close_requests().map(|_| Msg::WindowClosed);
     let bridge = Subscription::run_with(app.bridge.clone(), |b| {
         let taken = b.0.lock().ok().and_then(|mut g| g.take());
         stream::unfold(taken, |mut opt| async move {
-            let rx = opt.as_mut()?;
-            let msg = iced::futures::StreamExt::next(rx).await?;
+            let msg = iced::futures::StreamExt::next(opt.as_mut()?).await?;
             Some((msg, opt))
         })
     });
+    if app.ui.is_animating() {
+        return Subscription::batch([
+            close,
+            bridge,
+            window::frames().map(|_| Msg::AnimTick { elapsed_ms: 16 }),
+        ]);
+    }
     Subscription::batch([close, bridge])
 }
 

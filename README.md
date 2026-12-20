@@ -4,11 +4,11 @@
 
 A lightweight, cross-platform blue-light filter written in Rust (edition 2024) and Iced.
 
-<!-- screenshot: docs/assets/ui.png -->
+<img src="docs/assets/ui.png" alt="ez-eyes settings window: a sun over a dusk horizon, preset row, warmth and brightness sliders" width="420">
 
 [![CI](https://github.com/dest92/ez-eyes/actions/workflows/ci.yml/badge.svg)](https://github.com/dest92/ez-eyes/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Rust 1.98+](https://img.shields.io/badge/rust-1.98%2B-orange.svg)
+![Rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)
 
 </div>
 

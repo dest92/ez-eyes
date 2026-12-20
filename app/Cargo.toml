@@ -9,11 +9,17 @@ license.workspace = true
 directories = "6.0.0"
 ezeyes-core.workspace = true
 ezeyes-platform.workspace = true
-iced = { version = "0.14.0", default-features = false, features = ["tiny-skia", "crisp", "thread-pool"] }
+iced = { version = "0.14.0", default-features = false, features = ["tiny-skia", "crisp", "thread-pool", "canvas"] }
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.21"
 toml = "1.2.3"
+
+[target.'cfg(windows)'.dependencies]
 tray-icon = { version = "0.28.0", default-features = false }
+
+# Linux needs explicit windowing backends because iced default features are off.
+[target.'cfg(target_os = "linux")'.dependencies]
+iced = { version = "0.14.0", default-features = false, features = ["x11", "wayland"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

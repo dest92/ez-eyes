@@ -3,7 +3,17 @@
 use ezeyes_core::{Tone, kelvin_to_rgb};
 use iced::theme::{Custom, Palette};
 use iced::widget::{button, container, slider, toggler};
-use iced::{Background, Border, Color, Shadow, Theme, color};
+use iced::{Background, Border, Color, Font, Shadow, Theme, color};
+
+/// Embedded OFL display-serif subset (Cormorant Garamond Regular, Latin + digits + punctuation).
+pub const DISPLAY_FONT_BYTES: &[u8] =
+    include_bytes!("../../../assets/cormorant-garamond-subset.ttf");
+
+/// Display serif font for the large Kelvin numeral.
+pub const DISPLAY_FONT: Font = Font::with_name("Cormorant Garamond");
+
+/// Large numeral size in logical pixels at `1.0x`.
+pub const NUMERAL_SIZE: f32 = 46.0;
 
 /// Theme polarity. Dark-first minimizes glare when opened at night.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
