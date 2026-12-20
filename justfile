@@ -45,6 +45,11 @@ line-endings:
 spec-names:
     {{python}} scripts/check.py spec-names
 
+# Eval q0041: catch target-only build breaks (Linux/macOS) from any host.
+cross:
+    cargo clippy --locked --workspace --all-targets --all-features --target x86_64-unknown-linux-gnu -- -D warnings
+    cargo clippy --locked --workspace --all-targets --all-features --target aarch64-apple-darwin -- -D warnings
+
 toolchain:
     {{python}} scripts/check.py toolchain
 
