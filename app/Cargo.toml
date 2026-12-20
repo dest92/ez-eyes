@@ -9,7 +9,7 @@ license.workspace = true
 directories = "6.0.0"
 ezeyes-core.workspace = true
 ezeyes-platform.workspace = true
-iced = { version = "0.14", default-features = false, features = ["tiny-skia", "crisp"] }
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "crisp", "thread-pool"] }
 serde = { version = "1.0.230", features = ["derive"] }
 thiserror = "2.0.21"
 toml = "1.2.3"

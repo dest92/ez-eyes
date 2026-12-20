@@ -128,11 +128,7 @@ fn theme_ui_elements_meet_wcag_aa_large() {
                 tokens.border,
                 tokens.surface_raised,
             ),
-            (
-                "accent_warm on surface",
-                tokens.accent_warm,
-                tokens.surface,
-            ),
+            ("accent_warm on surface", tokens.accent_warm, tokens.surface),
             (
                 "accent_warm on surface_raised",
                 tokens.accent_warm,
@@ -187,7 +183,10 @@ fn theme_scales_are_consistent_at_1x_and_1_5x() {
     for step in SPACING {
         assert!(step > prev_space, "spacing must strictly ascend: {step}");
         let rem = step % BASE_UNIT;
-        assert!(rem.abs() <= f32::EPSILON, "spacing {step} not multiple of 4px");
+        assert!(
+            rem.abs() <= f32::EPSILON,
+            "spacing {step} not multiple of 4px"
+        );
         prev_space = step;
     }
 
@@ -197,7 +196,7 @@ fn theme_scales_are_consistent_at_1x_and_1_5x() {
         prev_radius = radius;
     }
 
-    assert!(TYPE_SCALE.body >= 12.0, "base body text must be >= 12px");
+    const { assert!(TYPE_SCALE.body >= 12.0, "base body text must be >= 12px") };
     for scale in [1.0_f32, 1.5_f32] {
         let caption = TYPE_SCALE.caption * scale;
         let body = TYPE_SCALE.body * scale;
@@ -255,10 +254,10 @@ fn theme_component_styles_use_tokens_and_luminance() {
             selected.border.width > idle.border.width,
             "selected preset chip must use thicker border (CVD non-color cue)"
         );
-        assert_ne!(
-            relative_luminance(selected.text_color),
-            relative_luminance(idle.text_color),
-            "selected chip must differ in luminance as well as color"
+        assert!(
+            (relative_luminance(selected.text_color) - relative_luminance(idle.text_color)).abs()
+                > 0.1,
+            "selected chip must differ meaningfully in luminance as well as color"
         );
         assert_eq!(hovered.border.color, tok.accent_warm);
         assert!(contrast_ratio(disabled.text_color, tok.surface_raised) >= 3.0);
