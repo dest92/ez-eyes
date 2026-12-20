@@ -6,8 +6,12 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+directories = "6.0.0"
 ezeyes-core.workspace = true
 ezeyes-platform.workspace = true
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
+toml = "1.2.3"
 
 [dev-dependencies]
 ezeyes-core = { workspace = true, features = ["testing"] }
