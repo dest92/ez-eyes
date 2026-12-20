@@ -8,6 +8,13 @@ license.workspace = true
 [dependencies]
 ezeyes-core.workspace = true
 
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_ColorSystem",
+] }
+
 [dev-dependencies]
 ezeyes-core = { workspace = true, features = ["testing"] }
 
