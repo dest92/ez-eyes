@@ -39,6 +39,9 @@ impl Drop for DcGuard {
 }
 
 fn open_display_dc(device: &str) -> Result<DcGuard, Error> {
+    if device.contains('\0') {
+        return Err(Error::NoDisplay);
+    }
     let wide: Vec<u16> = device.encode_utf16().chain(std::iter::once(0)).collect();
     // SAFETY: `wide` is null-terminated and lives for the duration of `CreateDCW`.
     // Passing null driver/port and `None` devmode selects the display device by name.
@@ -123,6 +126,7 @@ pub fn local_utc_offset_secs() -> i32 {
     let bias_mins = match id {
         1 => info.Bias.saturating_add(info.StandardBias),
         2 => info.Bias.saturating_add(info.DaylightBias),
+        u32::MAX => 0, // TIME_ZONE_ID_INVALID: fall back to UTC+0.
         _ => info.Bias,
     };
     bias_mins.saturating_neg().saturating_mul(60)

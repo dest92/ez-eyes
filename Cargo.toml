@@ -19,6 +19,7 @@ ezeyes-platform = { path = "crates/ezeyes-platform", version = "0.1.0" }
 [workspace.lints.rust]
 unsafe_code = "deny"
 unused_must_use = "deny"
+unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
@@ -30,6 +31,9 @@ todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
 indexing_slicing = "deny"
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+missing_safety_doc = "deny"
 
 [profile.release]
 opt-level = 3
