@@ -27,7 +27,10 @@ fn schedule_rejects_invalid_inputs() -> Result<(), ScheduleError> {
             preset: Preset::Night,
         },
     ];
-    assert_eq!(Schedule::new(dup, 45), Err(ScheduleError::DuplicateStartTime));
+    assert_eq!(
+        Schedule::new(dup, 45),
+        Err(ScheduleError::DuplicateStartTime)
+    );
 
     let valid = vec![ScheduleEntry {
         start: tod(7, 0)?,
@@ -165,24 +168,41 @@ fn scheduler_converts_clock_with_utc_offset() {
 
     // 23:30 UTC with -3h offset -> 20:30 local (Evening steady state).
     let clock = FakeClock::at(23 * 3600 + 30 * 60);
-    assert_eq!(local_secs_of_day(clock.now(), -3 * 3600), 20 * 3600 + 30 * 60);
-    assert_eq!(runner.scheduled_tone(&schedule, &clock, -3 * 3600), Tone::EVENING);
+    assert_eq!(
+        local_secs_of_day(clock.now(), -3 * 3600),
+        20 * 3600 + 30 * 60
+    );
+    assert_eq!(
+        runner.scheduled_tone(&schedule, &clock, -3 * 3600),
+        Tone::EVENING
+    );
 
     // 00:30 UTC with -3h offset -> 21:30 previous day local (Night transition done at 21:45).
     let midnight_clock = FakeClock::at(30 * 60);
-    assert_eq!(local_secs_of_day(midnight_clock.now(), -3 * 3600), 21 * 3600 + 30 * 60);
+    assert_eq!(
+        local_secs_of_day(midnight_clock.now(), -3 * 3600),
+        21 * 3600 + 30 * 60
+    );
 
     // 22:00 UTC with +2h offset -> 00:00 next day local (LateNight steady state).
     let plus_clock = FakeClock::at(22 * 3600);
     assert_eq!(local_secs_of_day(plus_clock.now(), 2 * 3600), 0);
-    assert_eq!(runner.scheduled_tone(&schedule, &plus_clock, 2 * 3600), Tone::LATE_NIGHT);
+    assert_eq!(
+        runner.scheduled_tone(&schedule, &plus_clock, 2 * 3600),
+        Tone::LATE_NIGHT
+    );
 }
 
 #[test]
 fn scheduler_emits_cancellable_transition_steps() {
     let clock = FakeClock::at(1_000);
     let mut runner = ScheduleRunner::new();
-    let g1 = runner.start(Tone::DAY, Tone::EVENING, Duration::from_secs(30), clock.now());
+    let g1 = runner.start(
+        Tone::DAY,
+        Tone::EVENING,
+        Duration::from_secs(30),
+        clock.now(),
+    );
     assert!(runner.is_active());
 
     assert_eq!(runner.poll(&clock), Some((g1, Tone::DAY)));
@@ -212,8 +232,8 @@ fn scheduler_cancel_advances_generation_for_engine() -> Result<(), Box<dyn std::
     assert_eq!(runner.poll(&clock), None);
 
     let gamma = FakeGamma::new(&[1], 256);
-    let mut engine = Engine::new(gamma, FakeClock::at(1_000), 256)
-        .map_err(|e| format!("engine new: {e:?}"))?;
+    let mut engine =
+        Engine::new(gamma, FakeClock::at(1_000), 256).map_err(|e| format!("engine new: {e:?}"))?;
     let engine_g = engine
         .submit(Tone::DAY)
         .map_err(|e| format!("submit: {e:?}"))?;
@@ -234,7 +254,12 @@ fn scheduler_cancel_advances_generation_for_engine() -> Result<(), Box<dyn std::
 fn scheduler_handles_clock_jumps_without_panic() {
     let mut runner = ScheduleRunner::new();
     let forward = FakeClock::at(500);
-    let g1 = runner.start(Tone::DAY, Tone::NIGHT, Duration::from_secs(30), forward.now());
+    let g1 = runner.start(
+        Tone::DAY,
+        Tone::NIGHT,
+        Duration::from_secs(30),
+        forward.now(),
+    );
     forward.advance(Duration::from_secs(3_600));
     assert_eq!(runner.poll(&forward), Some((g1, Tone::NIGHT)));
     assert!(!runner.is_active());

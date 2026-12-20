@@ -11,10 +11,8 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(label: &str) -> Result<Self, std::io::Error> {
         let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "ezeyes_f007_{label}_{}_{id}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("ezeyes_f007_{label}_{}_{id}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir)?;
         Ok(Self(dir))
