@@ -34,7 +34,15 @@ pub enum Notice {
     AppliedOriginal,
     FollowingSchedule,
     ManualMode,
+    TrayTooltip,
+    TrayDay,
     TraySoft,
+    TrayEvening,
+    TrayNight,
+    TrayLateNight,
+    TrayTogglePause,
+    TrayOpenSettings,
+    TrayQuit,
 }
 
 impl Notice {
@@ -69,7 +77,15 @@ impl Notice {
             Self::AppliedOriginal => "Applied: original display",
             Self::FollowingSchedule => "Following schedule",
             Self::ManualMode => "Manual",
+            Self::TrayTooltip => "ezeyes",
+            Self::TrayDay => "Day (6500 K)",
             Self::TraySoft => "Soft (5800 K)",
+            Self::TrayEvening => "Evening (3500 K)",
+            Self::TrayNight => "Night (2700 K)",
+            Self::TrayLateNight => "Late night (1900 K)",
+            Self::TrayTogglePause => "Pause / Resume",
+            Self::TrayOpenSettings => "Open settings",
+            Self::TrayQuit => "Quit",
         }
     }
 }

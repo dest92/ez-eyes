@@ -175,7 +175,7 @@ pub fn preset_chip_style(
     } else {
         match status {
             button::Status::Hovered | button::Status::Pressed => {
-                (t.surface_raised, t.text, t.accent_warm, 2.0)
+                (t.surface_raised, t.text, t.text_muted, 1.0)
             }
             button::Status::Disabled => (t.surface, t.text_muted, t.border, 1.0),
             button::Status::Active => (t.surface_raised, t.text, t.border, 1.0),

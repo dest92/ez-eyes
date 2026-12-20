@@ -265,7 +265,8 @@ fn theme_component_styles_use_tokens_and_luminance() {
                 > 0.1,
             "selected chip must differ meaningfully in luminance as well as color"
         );
-        assert_eq!(hovered.border.color, tok.accent_warm);
+        assert_eq!(hovered.border.color, tok.text_muted);
+        assert!(hovered.border.width < selected.border.width);
         assert!(contrast_ratio(disabled.text_color, tok.surface_raised) >= 3.0);
 
         let card = section_card_style(variant);

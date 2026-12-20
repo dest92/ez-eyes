@@ -83,6 +83,14 @@ fn q0018_every_error_has_a_message() {
         Notice::FilterPaused,
         Notice::FollowingSchedule,
         Notice::ManualMode,
+        Notice::TrayTooltip,
+        Notice::TrayDay,
+        Notice::TrayEvening,
+        Notice::TrayNight,
+        Notice::TrayLateNight,
+        Notice::TrayTogglePause,
+        Notice::TrayOpenSettings,
+        Notice::TrayQuit,
     ] {
         assert_plain(notice.text());
     }
