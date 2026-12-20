@@ -16,7 +16,7 @@
         "F001"
       ],
       "verification": "cargo test --locked -p ezeyes-core -p ezeyes; cover snapshot, success, partial failures, cancellation and restoration.",
-      "state": "not_started",
+      "state": "active",
       "evidence": []
     },
     {
