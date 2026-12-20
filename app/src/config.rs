@@ -164,6 +164,7 @@ struct RawEntry {
 #[serde(rename_all = "snake_case")]
 enum RawPreset {
     Day,
+    Soft,
     Evening,
     Night,
     LateNight,
@@ -195,6 +196,7 @@ impl RawConfig {
             .map(|entry| {
                 let (preset, custom_tone) = match entry.preset {
                     Preset::Day => (RawPreset::Day, None),
+                    Preset::Soft => (RawPreset::Soft, None),
                     Preset::Evening => (RawPreset::Evening, None),
                     Preset::Night => (RawPreset::Night, None),
                     Preset::LateNight => (RawPreset::LateNight, None),
@@ -232,6 +234,7 @@ impl RawConfig {
             })?;
             let preset = match raw.preset {
                 RawPreset::Day => Preset::Day,
+                RawPreset::Soft => Preset::Soft,
                 RawPreset::Evening => Preset::Evening,
                 RawPreset::Night => Preset::Night,
                 RawPreset::LateNight => Preset::LateNight,

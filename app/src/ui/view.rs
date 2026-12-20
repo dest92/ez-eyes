@@ -8,7 +8,7 @@ use iced::widget::{button, column, container, row, slider, text, toggler};
 use iced::{Alignment, Element, Length, Size};
 
 /// Fixed compact settings window size in logical pixels.
-pub const WINDOW_SIZE: Size = Size::new(400.0, 350.0);
+pub const WINDOW_SIZE: Size = Size::new(440.0, 350.0);
 
 /// Renders the compact settings window from the pure UI [`State`].
 pub fn settings_view(state: &State) -> Element<'_, Msg> {
@@ -123,6 +123,7 @@ fn presets_card(variant: Variant, active_chip: Option<&'static str>) -> Element<
     container(
         row![
             preset_btn(variant, "Day", Preset::Day, active_chip == Some("Day")),
+            preset_btn(variant, "Soft", Preset::Soft, active_chip == Some("Soft")),
             preset_btn(
                 variant,
                 "Evening",
@@ -142,7 +143,7 @@ fn presets_card(variant: Variant, active_chip: Option<&'static str>) -> Element<
                 active_chip == Some("Late night")
             ),
         ]
-        .spacing(theme::SPACE_SM),
+        .spacing(theme::SPACE_XS),
     )
     .padding(theme::SPACE_SM)
     .style(move |_theme| theme::section_card_style(variant))
@@ -220,7 +221,7 @@ fn preset_btn(
         label.to_string()
     };
     button(text(text_label).size(theme::TYPE_SCALE.caption))
-        .padding([theme::SPACE_SM, theme::SPACE_MD])
+        .padding([theme::SPACE_SM, theme::SPACE_SM])
         .style(move |_theme, status| theme::preset_chip_style(variant, selected, status))
         .on_press(Msg::SelectPreset(preset))
         .into()

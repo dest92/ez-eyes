@@ -148,7 +148,13 @@ fn theme_ui_elements_meet_wcag_aa_large() {
 // AC5: Built-in preset tone swatches match the core CIE 1931 / Redshift LUT.
 #[test]
 fn theme_tone_swatches_match_core_lut() {
-    let presets = [Tone::DAY, Tone::EVENING, Tone::NIGHT, Tone::LATE_NIGHT];
+    let presets = [
+        Tone::DAY,
+        Tone::SOFT,
+        Tone::EVENING,
+        Tone::NIGHT,
+        Tone::LATE_NIGHT,
+    ];
     for tone in presets {
         let swatch = tone_swatch_color(tone);
         let expected = kelvin_to_rgb(tone.kelvin());

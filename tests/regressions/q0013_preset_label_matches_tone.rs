@@ -7,7 +7,10 @@ use ezeyes_core::Tone;
 
 #[test]
 fn q0013_preset_label_matches_tone() {
-    assert_eq!(preset_label(Tone::DAY, true), "Day · scheduled");
+    assert_eq!(preset_label(Tone::DAY, false), "Day · no filter");
+    assert_eq!(preset_label(Tone::DAY, true), "Day · no filter · scheduled");
+    assert_eq!(preset_label(Tone::SOFT, false), "Soft");
+    assert_eq!(preset_label(Tone::SOFT, true), "Soft · scheduled");
     assert_eq!(preset_label(Tone::EVENING, true), "Evening · scheduled");
     assert_eq!(preset_label(Tone::NIGHT, false), "Night");
     assert_eq!(preset_label(Tone::LATE_NIGHT, false), "Late night");

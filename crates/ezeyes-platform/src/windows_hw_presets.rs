@@ -65,6 +65,7 @@ fn check_presets(
 ) -> Result<(), String> {
     for preset in [
         Preset::Day,
+        Preset::Soft,
         Preset::Evening,
         Preset::Night,
         Preset::LateNight,

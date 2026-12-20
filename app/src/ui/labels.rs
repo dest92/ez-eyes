@@ -14,6 +14,8 @@ pub fn local_secs_at(clock: &impl Clock, offset_fn: impl FnOnce() -> i32) -> u32
 pub fn active_preset_name(tone: Tone) -> Option<&'static str> {
     if tone == Tone::DAY {
         Some("Day")
+    } else if tone == Tone::SOFT {
+        Some("Soft")
     } else if tone == Tone::EVENING {
         Some("Evening")
     } else if tone == Tone::NIGHT {
@@ -34,7 +36,11 @@ pub fn preset_label(tone: Tone, follow_schedule: bool) -> String {
 /// Formats the preset label from the target tone, reflecting limited or scheduled state.
 #[must_use]
 pub fn preset_label_with_state(target: Tone, follow_schedule: bool, limited: bool) -> String {
-    let base = active_preset_name(target).unwrap_or("Custom");
+    let base = match active_preset_name(target) {
+        Some("Day") => "Day · no filter",
+        Some(name) => name,
+        None => "Custom",
+    };
     if limited {
         format!("{base} · limited")
     } else if follow_schedule {
@@ -66,6 +72,7 @@ pub fn schedule_line(
     };
     let name = match entry.preset {
         Preset::Day => "Day",
+        Preset::Soft => "Soft",
         Preset::Evening => "Evening",
         Preset::Night => "Night",
         Preset::LateNight => "Late night",
@@ -83,6 +90,7 @@ pub fn schedule_line(
 pub fn preset_from_tone(tone: Tone) -> Preset {
     match active_preset_name(tone) {
         Some("Day") => Preset::Day,
+        Some("Soft") => Preset::Soft,
         Some("Evening") => Preset::Evening,
         Some("Night") => Preset::Night,
         Some("Late night") => Preset::LateNight,
