@@ -10,7 +10,7 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(tag: &str) -> Self {
         let dir = std::env::temp_dir().join(ezeyes_platform::temp_file_name(tag, 1));
-        fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create temp dir: {e}"));
+        assert!(fs::create_dir_all(&dir).is_ok(), "create temp dir");
         Self(dir)
     }
 }

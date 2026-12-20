@@ -2,7 +2,9 @@
 //! Verifies unsupported schema versions and excessive schedule entries are rejected.
 
 use ezeyes::config::{self, Config, ConfigError};
-use ezeyes_core::{MAX_SCHEDULE_ENTRIES, Preset, Schedule, ScheduleEntry, ScheduleError, TimeOfDay};
+use ezeyes_core::{
+    MAX_SCHEDULE_ENTRIES, Preset, Schedule, ScheduleEntry, ScheduleError, TimeOfDay,
+};
 use std::fs;
 use std::path::PathBuf;
 
@@ -11,7 +13,7 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(tag: &str) -> Self {
         let dir = std::env::temp_dir().join(ezeyes_platform::temp_file_name(tag, 1));
-        fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create temp dir: {e}"));
+        assert!(fs::create_dir_all(&dir).is_ok(), "create temp dir");
         Self(dir)
     }
 }

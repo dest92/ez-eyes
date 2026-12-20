@@ -57,7 +57,7 @@ pub(crate) fn write_unique_temp(dir: &Path, body: &[u8]) -> Result<PathBuf, Conf
                 }
                 return Ok(candidate);
             }
-            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {}
             Err(source) => {
                 return Err(ConfigError::Io {
                     path: candidate,

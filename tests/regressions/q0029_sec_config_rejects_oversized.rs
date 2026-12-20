@@ -1,5 +1,5 @@
 //! Security finding SEC-003: unbounded `fs::read_to_string` in `config::load`.
-//! Verifies oversized configs (> MAX_CONFIG_BYTES) are rejected and fall back to defaults.
+//! Verifies oversized configs (> `MAX_CONFIG_BYTES`) are rejected and fall back to defaults.
 
 use ezeyes::config::{self, Config, ConfigError, MAX_CONFIG_BYTES};
 use ezeyes::messages::from_config_error;
@@ -11,7 +11,7 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(tag: &str) -> Self {
         let dir = std::env::temp_dir().join(ezeyes_platform::temp_file_name(tag, 1));
-        fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("create temp dir: {e}"));
+        assert!(fs::create_dir_all(&dir).is_ok(), "create temp dir");
         Self(dir)
     }
 }

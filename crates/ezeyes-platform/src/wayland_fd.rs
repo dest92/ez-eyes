@@ -35,7 +35,7 @@ pub(crate) fn write_temp_fd(bytes: &[u8]) -> Result<File, Error> {
                 file = Some(opened);
                 break;
             }
-            Err(err) if err.kind() == ErrorKind::AlreadyExists => continue,
+            Err(err) if err.kind() == ErrorKind::AlreadyExists => {}
             Err(_) => return Err(Error::Unsupported),
         }
     }
