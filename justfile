@@ -1,0 +1,48 @@
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+
+python := if os() == "windows" { "python" } else { "python3" }
+
+alias file-size := size-check
+
+default:
+    @just --list
+
+init: check deterministic size-check architecture
+
+fmt:
+    cargo fmt --all
+
+fmt-check:
+    cargo fmt --all -- --check
+
+check:
+    cargo check --locked --workspace --all-targets --all-features
+
+lint:
+    cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+deterministic:
+    cargo test --locked --workspace --all-features
+    cargo test --locked -p ezeyes-core
+
+test: deterministic
+
+test-hw:
+    cargo test --locked --workspace --all-features -- --ignored --test-threads=1
+
+size-check:
+    {{python}} scripts/check.py file-size
+
+architecture:
+    {{python}} scripts/check.py architecture
+
+just-recipes:
+    {{python}} scripts/check.py just-recipes
+
+line-endings:
+    {{python}} scripts/check.py line-endings
+
+deny:
+    cargo deny --locked check
+
+check-all: fmt-check check lint deterministic size-check architecture just-recipes line-endings deny

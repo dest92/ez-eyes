@@ -1,0 +1,31 @@
+# Development lifecycle
+
+## Issue workflow
+
+1. **Issue.** The Orchestrator assigns a small task from [features.json](features.json) with observable behavior, exact acceptance checks, scope, owned files and dependencies. The Architect records design decisions. QA confirms the acceptance criteria.
+2. **Branch.** Create `feat/<issue>-<slug>`, `fix/<issue>-<slug>` or `chore/<issue>-<slug>` from the latest integrated state. Follow the [team coordination rules](team.md). Inspect status and run `just init`.
+3. **TDD.** Demonstrate the expected failure, implement the smallest complete solution and refactor with green tests. Apply the [mandatory regression rule](../AGENTS.md#hard-constraints) to bugs and findings using the [regression template](../tests/regressions/README.md).
+4. **Local verification.** Run `just fmt`, `just check-all` and task-specific checks. Fix recoverable failures, rerun gates and record actual commands, outcomes and environment.
+5. **Review + QA.** The Reviewer checks the diff and QA reproduces acceptance and regression evidence. Persist reports under [docs/qa/](qa/) and return findings to the Implementer.
+6. **Merge.** The Orchestrator integrates when the definition of Done is met and integration is authorized. Use atomic [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): validate presets`, `fix(platform): restore captured ramp`).
+
+## State and continuity
+
+`features.json` records behavior, state, dependencies and verification for every capability. States are `not_started`, `active`, `blocked`, `passing`. Only independent verification with evidence permits the passing state. A regression creates a linked issue and blocks closure until verified again. Record changes to acceptance criteria as scope decisions.
+
+The issue is the work contract. Update [progress.md](progress.md) at role/session boundaries using its handoff format.
+
+## Definition of Done
+
+- [ ] Acceptance behavior works within scope and relevant tests cover it.
+- [ ] The mandatory regression rule is satisfied and its evals pass.
+- [ ] `just check-all` and the CI matrix pass. Follow the [testing strategy](testing.md) for applicable test levels and hardware evidence.
+- [ ] Independent review and QA verify normal entry points and applicable invariants. Record commands, exit codes, environment and evidence, including relevant performance measurements.
+- [ ] Docs/ADR/status updated, diff reviewed, temporary/debug artifacts removed, workers stopped, startup reproducible.
+- [ ] Orchestrator confirms acceptance and integrates through an authorized commit/merge.
+
+## Harness improvement
+
+Classify failures by cause (specification, context, environment, verification or continuity). Fix the cause and apply the regression rule. Retrospectives evaluate setup time, retries, QA false positives, coordination costs and performance. Keep one authoritative location per rule and link to it. Add process documentation only when demonstrated need warrants it.
+
+Design informed by [Learn Harness Engineering](https://github.com/walkinglabs/learn-harness-engineering/tree/fe2c4ebd2010aa877b504e141437729296c934e8), particularly repository knowledge, persistent state, verification, maker/checker separation and worktree coordination. Local gates and review drive feedback; issues and Git provide shared state.

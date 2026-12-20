@@ -1,0 +1,85 @@
+{
+  "project": "ezeyes",
+  "features": [
+    {
+      "id": "F001",
+      "behavior": "Day, evening, night and custom presets with validated values and pure gamma rules. Resolve deferred QA R04: validate Ramp construction or document it as a raw boundary DTO with validation at the boundary.",
+      "depends_on": [],
+      "verification": "cargo test --locked -p ezeyes-core; verify presets, bounds and conversions. Add deterministic q0004_ramp_rejects_ragged_channels to reject mismatched channels and cover invalid lengths under R04.",
+      "state": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "F002",
+      "behavior": "Decide gamma changes and coordinate a single writer with snapshots, cancellation and restoration; introduce the gamma trait for multiple actual backends.",
+      "depends_on": [
+        "F001"
+      ],
+      "verification": "cargo test --locked -p ezeyes-core -p ezeyes; cover snapshot, success, partial failures, cancellation and restoration.",
+      "state": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "F003",
+      "behavior": "Apply and restore per-display gamma on Windows.",
+      "depends_on": [
+        "F002"
+      ],
+      "verification": "cargo test --locked -p ezeyes-platform on Windows; run opt-in native contract tests for capture and restoration.",
+      "state": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "F004",
+      "behavior": "Apply and restore gamma on supported Linux X11 outputs.",
+      "depends_on": [
+        "F002"
+      ],
+      "verification": "cargo test --locked -p ezeyes-platform on Linux; run opt-in contract tests in a native X11 session.",
+      "state": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "F005",
+      "behavior": "Detect Wayland capability and control/restore gamma when the compositor permits it.",
+      "depends_on": [
+        "F002"
+      ],
+      "verification": "cargo test --locked -p ezeyes-platform on Linux; opt-in Wayland tests with supported and unsupported compositors; record matrix.",
+      "state": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "F006",
+      "behavior": "Apply and restore per-display gamma on macOS.",
+      "depends_on": [
+        "F002"
+      ],
+      "verification": "cargo test --locked -p ezeyes-platform on macOS; run opt-in native contract tests with a display.",
+      "state": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "F007",
+      "behavior": "Persist configuration and run cancellable scheduled transitions.",
+      "depends_on": [
+        "F001",
+        "F002"
+      ],
+      "verification": "cargo test --locked -p ezeyes-core -p ezeyes; use controlled Clock, roundtrip, time changes and cancellation tests.",
+      "state": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "F008",
+      "behavior": "Control through Iced GUI and tray, showing confirmed state and restoring on exit.",
+      "depends_on": [
+        "F002",
+        "F007"
+      ],
+      "verification": "just check-all; test messages/state deterministically and opt-in GUI/tray smoke on supported platforms, including slider bursts and exit.",
+      "state": "not_started",
+      "evidence": []
+    }
+  ]
+}

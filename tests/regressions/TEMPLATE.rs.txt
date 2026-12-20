@@ -1,0 +1,9 @@
+//! Issue <id>: <one-line symptom>.
+//! Root cause: <one line>. Fixed in: <commit/PR>.
+
+#[test]
+fn <slug>() {
+    // Arrange: minimal inputs, FakeClock and FakeGamma as needed.
+    // Act: drive the public API.
+    // Assert: the behavior that used to fail, including effects or state.
+}

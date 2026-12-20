@@ -1,0 +1,15 @@
+[package]
+name = "ezeyes-platform"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+ezeyes-core.workspace = true
+
+[dev-dependencies]
+ezeyes-core = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

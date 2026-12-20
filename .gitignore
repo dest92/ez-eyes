@@ -1,0 +1,13 @@
+/target/
+**/__pycache__/
+*.pyc
+*.pdb
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.local
+.claude/settings.local.json
+CLAUDE.local.md
