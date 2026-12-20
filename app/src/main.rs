@@ -7,7 +7,7 @@ mod bg;
 #[cfg(target_os = "windows")]
 mod tray;
 
-use bg::Debouncer;
+use bg::{Debouncer, MsgBridge};
 use ezeyes::config;
 use ezeyes::messages::{self, Notice};
 use ezeyes::startup::{self, InstanceAction, LaunchMode};
@@ -17,24 +17,15 @@ use ezeyes::worker::WriterHandle;
 use iced::futures::channel::mpsc as async_mpsc;
 use iced::futures::stream;
 use iced::{Element, Subscription, Task, window};
-use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 
-#[derive(Clone)]
-struct MsgBridge(Arc<Mutex<Option<async_mpsc::Receiver<Msg>>>>);
-
-impl Hash for MsgBridge {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        0_u8.hash(state);
-    }
-}
-
 struct App {
     ui: State,
     window_id: Option<window::Id>,
+    font_loaded: bool,
     config_path: Option<PathBuf>,
     writer: WriterHandle,
     writer_join: Option<JoinHandle<()>>,
@@ -80,16 +71,15 @@ fn main() {
 
     let boot_fn = move || boot(open_window);
     if let Err(err) = iced::daemon(boot_fn, update, view)
+        .executor::<bg::SmallExecutor>()
         .title(|_app: &App, _| "ezeyes".to_string())
         .theme(|_app: &App, _| theme::iced_theme(Variant::default()))
-        .font(theme::DISPLAY_FONT_BYTES)
         .subscription(subscription)
         .run()
     {
         eprintln!("ezeyes: GUI exited with error: {err}");
     }
 }
-
 #[cfg(target_os = "windows")]
 fn run_reset() {
     let mut backend = ezeyes_platform::WindowsGamma::new();
@@ -100,13 +90,11 @@ fn run_reset() {
         std::process::exit(1);
     }
 }
-
 #[cfg(not(target_os = "windows"))]
 fn run_reset() {
     eprintln!("ezeyes: {}", Notice::ResetUnsupported.text());
     std::process::exit(1);
 }
-
 fn load_initial_ui() -> (Option<PathBuf>, State) {
     let config_path = config::default_path().ok();
     let (loaded, load_err) = match &config_path {
@@ -124,19 +112,15 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
     // Only the Windows tray path records an init error on the state.
     #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
     let (config_path, mut ui_state) = load_initial_ui();
-
     let (writer, writer_rx) = WriterHandle::new();
     let (evt_tx, evt_rx) = mpsc::sync_channel(64);
     install_panic_hook(writer.clone());
-
     let writer_join = bg::spawn_writer(writer_rx, evt_tx);
     let (msg_tx, msg_rx) = async_mpsc::channel(64);
     let stop_flag = Arc::new(AtomicBool::new(false));
     let debouncer = Debouncer::new();
-
     bg::spawn_writer_bridge(evt_rx, msg_tx.clone());
-    bg::spawn_debouncer(Arc::clone(&debouncer), msg_tx.clone());
-    bg::spawn_schedule_ticker(Arc::clone(&stop_flag), msg_tx.clone());
+    bg::spawn_timer(Arc::clone(&debouncer), msg_tx.clone());
     bg::spawn_focus_listener(Arc::clone(&stop_flag), msg_tx.clone());
 
     #[cfg(target_os = "windows")]
@@ -155,6 +139,8 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
     }
     if open_on_start {
         initial_tasks.push(Task::done(Msg::TrayOpenSettings));
+    } else {
+        ezeyes_platform::trim_working_set();
     }
     let initial_task = Task::batch(initial_tasks);
 
@@ -162,6 +148,7 @@ fn boot(open_on_start: bool) -> (App, Task<Msg>) {
         App {
             ui: ui_state,
             window_id: None,
+            font_loaded: false,
             config_path,
             writer,
             writer_join,
@@ -249,6 +236,11 @@ fn open_settings(app: &mut App) -> Task<Msg> {
         ..window::Settings::default()
     });
     app.window_id = Some(id);
+    if !app.font_loaded {
+        app.font_loaded = true;
+        let load = iced::font::load(theme::DISPLAY_FONT_BYTES).discard();
+        return Task::batch([load, task.discard()]);
+    }
     task.discard()
 }
 
@@ -269,6 +261,10 @@ fn view(app: &App, _window: window::Id) -> Element<'_, Msg> {
 
 fn subscription(app: &App) -> Subscription<Msg> {
     let close = window::close_requests().map(|_| Msg::WindowClosed);
+    let closed = window::close_events().map(|_| {
+        ezeyes_platform::trim_working_set();
+        Msg::WindowClosed
+    });
     let bridge = Subscription::run_with(app.bridge.clone(), |b| {
         let taken = b.0.lock().ok().and_then(|mut g| g.take());
         stream::unfold(taken, |mut opt| async move {
@@ -279,11 +275,12 @@ fn subscription(app: &App) -> Subscription<Msg> {
     if app.ui.is_animating() {
         return Subscription::batch([
             close,
+            closed,
             bridge,
             window::frames().map(|_| Msg::AnimTick { elapsed_ms: 16 }),
         ]);
     }
-    Subscription::batch([close, bridge])
+    Subscription::batch([close, closed, bridge])
 }
 
 fn install_panic_hook(writer: WriterHandle) {

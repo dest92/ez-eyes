@@ -16,6 +16,8 @@ mod windows;
 mod windows_gdi;
 #[cfg(all(test, target_os = "windows"))]
 mod windows_hw_presets;
+#[cfg(target_os = "windows")]
+mod windows_mem;
 
 #[cfg(target_os = "windows")]
 pub use windows::WindowsGamma;
@@ -23,6 +25,8 @@ pub use windows::WindowsGamma;
 pub use windows_gdi::{
     FocusEvent, SingleInstance, local_utc_offset_secs, signal_focus_window, unlock_gamma_range,
 };
+#[cfg(target_os = "windows")]
+pub use windows_mem::trim_working_set;
 
 /// Fallback local UTC offset (seconds) for platforms without an OS query yet.
 #[cfg(not(target_os = "windows"))]
@@ -64,6 +68,10 @@ pub const fn signal_focus_window() -> bool {
 pub const fn unlock_gamma_range() -> Result<(), ezeyes_core::Error> {
     Err(ezeyes_core::Error::Unsupported)
 }
+
+/// No-op working-set trim hint on non-Windows platforms.
+#[cfg(not(target_os = "windows"))]
+pub const fn trim_working_set() {}
 
 /// Resolves `reg.exe` under the Windows system directory, rejecting empty or NUL-containing paths.
 ///

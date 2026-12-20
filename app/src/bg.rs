@@ -4,11 +4,54 @@ use ezeyes::startup::{FOCUS_MIN_INTERVAL, should_emit_focus};
 use ezeyes::ui::{DEBOUNCE, Msg, local_secs_at};
 use ezeyes::worker::{self, WriterEvent};
 use ezeyes_core::{Clock, Engine};
+use iced::Executor;
 use iced::futures::channel::mpsc as async_mpsc;
+use iced::futures::executor::{self, ThreadPool, ThreadPoolBuilder};
+use std::future::Future;
+use std::hash::{Hash, Hasher};
+use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// Single-shot receiver handoff into the Iced message bridge subscription.
+#[derive(Clone)]
+pub struct MsgBridge(pub Arc<Mutex<Option<async_mpsc::Receiver<Msg>>>>);
+
+impl Hash for MsgBridge {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        0_u8.hash(state);
+    }
+}
+
+/// Stack size for lightweight background and executor threads (128 KiB).
+pub const BG_STACK_SIZE: usize = 128 * 1024;
+/// Stack size for minimal condvar/channel bridge threads (64 KiB).
+const TINY_STACK_SIZE: usize = 64 * 1024;
+/// Interval between automatic schedule checks while idle.
+const SCHEDULE_INTERVAL: Duration = Duration::from_secs(30);
+
+/// Single-thread Iced executor replacing the default per-CPU thread pool.
+pub struct SmallExecutor(ThreadPool);
+
+impl Executor for SmallExecutor {
+    fn new() -> Result<Self, io::Error> {
+        ThreadPoolBuilder::new()
+            .pool_size(1)
+            .stack_size(BG_STACK_SIZE)
+            .create()
+            .map(Self)
+    }
+
+    fn spawn(&self, future: impl Future<Output = ()> + Send + 'static) {
+        self.0.spawn_ok(future);
+    }
+
+    fn block_on<T>(&self, future: impl Future<Output = T>) -> T {
+        executor::block_on(future)
+    }
+}
 
 /// Wall-clock time source backed by `SystemTime`.
 pub struct SystemClock;
@@ -73,75 +116,73 @@ impl Debouncer {
 
 /// Forwards confirmed writer events into the Iced message channel.
 pub fn spawn_writer_bridge(evt_rx: mpsc::Receiver<WriterEvent>, mut tx: async_mpsc::Sender<Msg>) {
-    let _ = thread::spawn(move || {
-        while let Ok(evt) = evt_rx.recv() {
-            let msg = match evt {
-                WriterEvent::Applied {
-                    tone,
-                    generation,
-                    limited,
-                } => Msg::WriterApplied {
-                    tone,
-                    generation,
-                    limited,
-                },
-                WriterEvent::Restored => Msg::WriterRestored,
-                WriterEvent::Failed { message } => Msg::WriterFailed { message },
-            };
-            if tx.try_send(msg).is_err() {
-                break;
-            }
-        }
-    });
-}
-
-/// Parks until armed, waits [`DEBOUNCE`], then fires `Msg::DebounceFired`.
-pub fn spawn_debouncer(debouncer: Arc<Debouncer>, mut tx: async_mpsc::Sender<Msg>) {
-    let _ = thread::spawn(move || {
-        loop {
-            let Ok(mut guard) = debouncer.inner.lock() else {
-                break;
-            };
-            while !guard.armed && !guard.stop {
-                guard = match debouncer.wake.wait(guard) {
-                    Ok(g) => g,
-                    Err(_) => return,
+    let _ = thread::Builder::new()
+        .name("ezeyes-bridge".into())
+        .stack_size(TINY_STACK_SIZE)
+        .spawn(move || {
+            while let Ok(evt) = evt_rx.recv() {
+                let msg = match evt {
+                    WriterEvent::Applied {
+                        tone,
+                        generation,
+                        limited,
+                    } => Msg::WriterApplied {
+                        tone,
+                        generation,
+                        limited,
+                    },
+                    WriterEvent::Restored => Msg::WriterRestored,
+                    WriterEvent::Failed { message } => Msg::WriterFailed { message },
                 };
-            }
-            if guard.stop {
-                break;
-            }
-            guard.armed = false;
-            let Ok((g, timeout)) = debouncer.wake.wait_timeout(guard, DEBOUNCE) else {
-                return;
-            };
-            if g.stop {
-                break;
-            }
-            if timeout.timed_out() && !g.armed {
-                drop(g);
-                if tx.try_send(Msg::DebounceFired).is_err() {
+                if tx.try_send(msg).is_err() {
                     break;
                 }
             }
-        }
-    });
+        });
 }
 
-/// Emits `Msg::ScheduleTick` every 30 seconds until `stop` is set.
-pub fn spawn_schedule_ticker(stop: Arc<AtomicBool>, mut tx: async_mpsc::Sender<Msg>) {
-    let _ = thread::spawn(move || {
-        while !stop.load(Ordering::Acquire) {
-            thread::sleep(Duration::from_secs(30));
-            if stop.load(Ordering::Acquire) {
-                break;
+/// Runs both slider debounce and periodic schedule checks on a single condvar thread.
+/// Wakes only on arm/cancel/stop or the next deadline (zero idle CPU).
+pub fn spawn_timer(debouncer: Arc<Debouncer>, mut tx: async_mpsc::Sender<Msg>) {
+    let _ = thread::Builder::new()
+        .name("ezeyes-timer".into())
+        .stack_size(TINY_STACK_SIZE)
+        .spawn(move || {
+            loop {
+                let Ok(mut guard) = debouncer.inner.lock() else {
+                    break;
+                };
+                if guard.stop {
+                    break;
+                }
+                let (wait_dur, was_debounce) = if guard.armed {
+                    guard.armed = false;
+                    (DEBOUNCE, true)
+                } else {
+                    (SCHEDULE_INTERVAL, false)
+                };
+                let Ok((g, timeout)) = debouncer.wake.wait_timeout(guard, wait_dur) else {
+                    return;
+                };
+                if g.stop {
+                    break;
+                }
+                if !timeout.timed_out() || g.armed {
+                    continue;
+                }
+                drop(g);
+                let msg = if was_debounce {
+                    Msg::DebounceFired
+                } else {
+                    Msg::ScheduleTick {
+                        local_secs: current_local_secs(),
+                    }
+                };
+                if tx.try_send(msg).is_err() {
+                    break;
+                }
             }
-            let local_secs = current_local_secs();
-            if tx.try_send(Msg::ScheduleTick { local_secs }).is_err() {
-                break;
-            }
-        }
-    });
+        });
 }
 
 /// Waits on the OS focus event (zero idle CPU) and emits `Msg::TrayOpenSettings`,
@@ -150,23 +191,26 @@ pub fn spawn_focus_listener(stop: Arc<AtomicBool>, mut tx: async_mpsc::Sender<Ms
     let Some(event) = ezeyes_platform::FocusEvent::create() else {
         return;
     };
-    let _ = thread::spawn(move || {
-        let origin = Instant::now();
-        let mut last_emit: Option<Duration> = None;
-        while !stop.load(Ordering::Acquire) {
-            if !event.wait() || stop.load(Ordering::Acquire) {
-                break;
+    let _ = thread::Builder::new()
+        .name("ezeyes-focus".into())
+        .stack_size(TINY_STACK_SIZE)
+        .spawn(move || {
+            let origin = Instant::now();
+            let mut last_emit: Option<Duration> = None;
+            while !stop.load(Ordering::Acquire) {
+                if !event.wait() || stop.load(Ordering::Acquire) {
+                    break;
+                }
+                let now = origin.elapsed();
+                if !should_emit_focus(last_emit, now, FOCUS_MIN_INTERVAL) {
+                    continue;
+                }
+                last_emit = Some(now);
+                if tx.try_send(Msg::TrayOpenSettings).is_err() {
+                    break;
+                }
             }
-            let now = origin.elapsed();
-            if !should_emit_focus(last_emit, now, FOCUS_MIN_INTERVAL) {
-                continue;
-            }
-            last_emit = Some(now);
-            if tx.try_send(Msg::TrayOpenSettings).is_err() {
-                break;
-            }
-        }
-    });
+        });
 }
 
 #[cfg(target_os = "windows")]
@@ -176,7 +220,11 @@ pub fn spawn_writer(
 ) -> Option<JoinHandle<()>> {
     let backend = ezeyes_platform::WindowsGamma::new();
     let engine = Engine::new(backend, SystemClock, 256).ok()?;
-    Some(thread::spawn(move || worker::run(engine, rx, evt_tx)))
+    thread::Builder::new()
+        .name("ezeyes-writer".into())
+        .stack_size(BG_STACK_SIZE)
+        .spawn(move || worker::run(engine, rx, evt_tx))
+        .ok()
 }
 
 #[cfg(not(target_os = "windows"))]

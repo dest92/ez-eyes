@@ -30,6 +30,10 @@ test: deterministic
 test-hw:
     cargo test --locked --workspace --all-features -- --ignored --test-threads=1
 
+perf:
+    cargo build --locked --release -p ezeyes
+    cargo test --locked -p ezeyes --test q0024_idle_memory_budget -- --ignored --nocapture
+
 size-check:
     {{python}} scripts/check.py file-size
 
