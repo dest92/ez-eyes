@@ -19,6 +19,7 @@ mod q0023_soft_preset_is_visible_and_accepted;
 mod q0025_sec_unlock_system_path;
 mod q0026_sec_unlock_checks_exit_code;
 mod q0027_sec_monitor_enum_safety_guard;
+mod q0028_sec_wayland_temp_unpredictable;
 mod t0000_restore_after_failed_apply;
 mod t0001_max_display_id;
 mod t0002_clock_overflow;
