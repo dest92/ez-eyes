@@ -9,54 +9,26 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 /// Owned tray icon handle.
 pub struct Tray {
-    _icon: TrayIcon,
+    icon: TrayIcon,
+    paused: bool,
 }
 
 impl Tray {
     /// Creates the system tray icon with menu items for presets, pause/resume,
     /// open settings, and quit, registering a push-based event handler.
-    pub fn init(tx: iced::futures::channel::mpsc::Sender<Msg>) -> Result<Self, String> {
-        let menu = Menu::new();
-        let day = MenuItem::new("Day (6500 K)", true, None);
-        let evening = MenuItem::new("Evening (3500 K)", true, None);
-        let night = MenuItem::new("Night (2700 K)", true, None);
-        let late = MenuItem::new("Late night (1900 K)", true, None);
-        let toggle = MenuItem::new("Pause / Resume", true, None);
-        let settings = MenuItem::new("Open settings", true, None);
-        let quit = MenuItem::new("Quit", true, None);
+    pub fn init(
+        tx: iced::futures::channel::mpsc::Sender<Msg>,
+        paused: bool,
+    ) -> Result<Self, String> {
+        let (menu, actions) = build_menu()?;
 
-        let mut actions = BTreeMap::new();
-        actions.insert(day.id().clone(), Msg::TrayPreset(Preset::Day));
-        actions.insert(evening.id().clone(), Msg::TrayPreset(Preset::Evening));
-        actions.insert(night.id().clone(), Msg::TrayPreset(Preset::Night));
-        actions.insert(late.id().clone(), Msg::TrayPreset(Preset::LateNight));
-        actions.insert(toggle.id().clone(), Msg::TrayTogglePause);
-        actions.insert(settings.id().clone(), Msg::TrayOpenSettings);
-        actions.insert(quit.id().clone(), Msg::TrayQuit);
-        let actions = Arc::new(actions);
-
-        let items: [&dyn tray_icon::menu::IsMenuItem; 9] = [
-            &day,
-            &evening,
-            &night,
-            &late,
-            &PredefinedMenuItem::separator(),
-            &toggle,
-            &settings,
-            &PredefinedMenuItem::separator(),
-            &quit,
-        ];
-        menu.append_items(&items)
-            .map_err(|_| ezeyes::messages::Notice::TrayFailed.text().to_string())?;
-
-        let icon = build_icon(false)
-            .map_err(|_| ezeyes::messages::Notice::TrayFailed.text().to_string())?;
+        let icon = build_icon(paused).map_err(|_| failed())?;
         let tray_icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip("ezeyes")
             .with_icon(icon)
             .build()
-            .map_err(|_| ezeyes::messages::Notice::TrayFailed.text().to_string())?;
+            .map_err(|_| failed())?;
 
         let map = Arc::clone(&actions);
         let sender = std::sync::Mutex::new(tx);
@@ -68,8 +40,61 @@ impl Tray {
             }
         })));
 
-        Ok(Self { _icon: tray_icon })
+        Ok(Self {
+            icon: tray_icon,
+            paused,
+        })
     }
+
+    /// Updates the tray icon between active and paused visual variants.
+    pub fn set_paused(&mut self, paused: bool) {
+        if self.paused == paused {
+            return;
+        }
+        if let Ok(icon) = build_icon(paused) {
+            let _ = self.icon.set_icon(Some(icon));
+            self.paused = paused;
+        }
+    }
+}
+
+/// Builds the tray menu and the map from item ids to UI messages.
+fn build_menu() -> Result<(Menu, Arc<BTreeMap<tray_icon::menu::MenuId, Msg>>), String> {
+    let menu = Menu::new();
+    let day = MenuItem::new("Day (6500 K)", true, None);
+    let evening = MenuItem::new("Evening (3500 K)", true, None);
+    let night = MenuItem::new("Night (2700 K)", true, None);
+    let late = MenuItem::new("Late night (1900 K)", true, None);
+    let toggle = MenuItem::new("Pause / Resume", true, None);
+    let settings = MenuItem::new("Open settings", true, None);
+    let quit = MenuItem::new("Quit", true, None);
+
+    let mut actions = BTreeMap::new();
+    actions.insert(day.id().clone(), Msg::TrayPreset(Preset::Day));
+    actions.insert(evening.id().clone(), Msg::TrayPreset(Preset::Evening));
+    actions.insert(night.id().clone(), Msg::TrayPreset(Preset::Night));
+    actions.insert(late.id().clone(), Msg::TrayPreset(Preset::LateNight));
+    actions.insert(toggle.id().clone(), Msg::TrayTogglePause);
+    actions.insert(settings.id().clone(), Msg::TrayOpenSettings);
+    actions.insert(quit.id().clone(), Msg::TrayQuit);
+
+    let items: [&dyn tray_icon::menu::IsMenuItem; 9] = [
+        &day,
+        &evening,
+        &night,
+        &late,
+        &PredefinedMenuItem::separator(),
+        &toggle,
+        &settings,
+        &PredefinedMenuItem::separator(),
+        &quit,
+    ];
+    menu.append_items(&items).map_err(|_| failed())?;
+    Ok((menu, Arc::new(actions)))
+}
+
+fn failed() -> String {
+    ezeyes::messages::Notice::TrayFailed.text().to_string()
 }
 
 fn build_icon(paused: bool) -> Result<Icon, tray_icon::BadIcon> {
