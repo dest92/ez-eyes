@@ -72,7 +72,7 @@ The concrete values below combine colorimetric physics (CIE Blackbody / Redshift
 | Preset | Suggested Time Window | Kelvin (K) | Target Brightness (% of max) | Approx. RGB Multipliers (CIE/Redshift) | Cited Justification |
 | --- | --- | :---: | :---: | :---: | :--- |
 | **Day (Neutral)** | Sunrise + 1 h → ~2 h before sunset | **6500 K** | **80–100%** (per ambient light) | `(1.000, 1.000, 1.000)` | Standard D65 white point with no chromatic shift; compatible with the daytime alertness and circadian entrainment target ($\ge 250\text{ lux mEDI}$, Brown et al., 2022). |
-| **Evening / Sunset** | Sunset → ~3 h before bedtime | **3500 K** | **55–70%** | `(1.000, 0.773, 0.552)` | Gradual short-wavelength reduction that initiates visual adaptation without excessive color distortion. Preserves good legibility for extended work. |
+| **Evening / Sunset** | Sunset → ~3 h before bedtime | **3500 K** | **55–70%** | `(1.000, 0.780, 0.546)` | Gradual short-wavelength reduction that initiates visual adaptation without excessive color distortion. Preserves good legibility for extended work. |
 | **Night (Pre-sleep)** | 3 h before bedtime → bedtime | **2700 K** | **30–45%** | `(1.000, 0.676, 0.348)` | Below the 3000 K threshold recommended by AMA (2016) to cut glare and blue load. Brightness reduction is essential to move toward the evening target ($\le 10\text{ lux mEDI}$, Brown et al., 2022; Nagare et al., 2019). |
 | **Late Night (Ultra warm)** | Bedtime → sunrise | **1900 K** | **15–25%** | `(1.000, 0.519, 0.000)` | Completely eliminates the blue channel (`B = 0.0`) and nearly halves the green channel, minimizing stimulation around ~480–490 nm (CIE S 026:2018) during peak circadian sensitivity. |
 | **Reading / Rest (optional)** | Any time in dim interiors | **3000 K** | **40–60%** | *(interpolated ~`1.000, 0.718, 0.436`)* | Comfortable compromise for long-form text reading without extreme orange shift, staying within the 3000 K threshold (AMA, 2016). |
@@ -117,10 +117,12 @@ The concrete values below combine colorimetric physics (CIE Blackbody / Redshift
 | **1000 K** | `(1.0000, 0.2664, 0.0000)` | `(1.0000, 0.1817, 0.0000)` | TH has +0.085 more green (less red/amber). |
 | **1900 K** | `(1.0000, 0.5167, 0.0000)` | `(1.0000, 0.5194, 0.0000)` | Very close; both clamp `B = 0.0`. |
 | **2700 K** | `(1.0000, 0.6538, 0.3428)` | `(1.0000, 0.6765, 0.3479)` | TH slightly lower in green (-0.023). |
-| **3500 K** | `(1.0000, 0.7550, 0.5523)` | `(1.0000, 0.7726, 0.5516)` | Very close in blue; green -0.018 in TH. |
-| **4500 K** | `(1.0000, 0.8531, 0.7350)` | `(1.0000, 0.8524, 0.7227)` | TH retains +0.012 more blue. |
-| **5000 K** | `(1.0000, 0.8942, 0.8076)` | `(1.0000, 0.8809, 0.7904)` | TH retains +0.017 more blue and +0.013 green. |
+| **3500 K** | `(1.0000, 0.7550, 0.5523)` | `(1.0000, 0.7799, 0.5464)` | Very close in blue; green -0.025 in TH. |
+| **4500 K** | `(1.0000, 0.8531, 0.7350)` | `(1.0000, 0.8686, 0.7369)` | TH lower in green (-0.016). |
+| **5000 K** | `(1.0000, 0.8942, 0.8076)` | `(1.0000, 0.9020, 0.8147)` | TH lower in green (-0.008) and blue (-0.007). |
 | **6500 K** | `(1.0000, 0.9965, 0.9806)` | `(1.0000, 1.0000, 1.0000)` | **TH is not neutral at D65** (-0.019 in blue). |
+
+> **Source note:** CIE / Redshift values above are taken verbatim from upstream `jonls/redshift` `src/colorramp.c` (Ingo Thies, 2013), matching `crates/ezeyes-core/src/color.rs`.
 
 ### 6.3 Implementation Recommendation for `ezeyes`
 1. **Use the Ingo Thies / CIE 1931 LUT (`[1000 K ..= 6500 K]` in 100 K steps)** with linear interpolation between adjacent entries (and clamping at the bounds).

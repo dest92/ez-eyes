@@ -19,11 +19,11 @@ proptest! {
     fn identity_is_monotonic_and_full_range(len in 2usize..4096) {
         let r = Ramp::identity(len);
         prop_assert_eq!(r.len(), len);
-        prop_assert_eq!(r.r.first().copied(), Some(0));
-        prop_assert_eq!(r.r.last().copied(), Some(u16::MAX));
-        prop_assert!(r.r.is_sorted());
-        prop_assert_eq!(&r.r, &r.g);
-        prop_assert_eq!(&r.g, &r.b);
+        prop_assert_eq!(r.r().first().copied(), Some(0));
+        prop_assert_eq!(r.r().last().copied(), Some(u16::MAX));
+        prop_assert!(r.r().is_sorted());
+        prop_assert_eq!(r.r(), r.g());
+        prop_assert_eq!(r.g(), r.b());
     }
 }
 
@@ -43,8 +43,8 @@ fn fake_backend_passes_contract() -> Result<(), String> {
 fn fake_records_applied_ramps_in_order() -> Result<(), ezeyes_core::Error> {
     let mut g = FakeGamma::new(&[1], 4);
     let a = Ramp::identity(4);
-    let mut b = a.clone();
-    b.g.iter_mut().for_each(|v| *v /= 2);
+    let g_half = a.g().iter().map(|v| v / 2).collect();
+    let b = Ramp::new(a.r().to_vec(), g_half, a.b().to_vec())?;
     g.apply(1, &a)?;
     g.apply(1, &b)?;
     assert_eq!(g.applied, vec![(1, a), (1, b.clone())]);

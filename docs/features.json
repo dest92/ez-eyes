@@ -6,7 +6,7 @@
       "behavior": "Day, evening, night and custom presets with validated values and pure gamma rules. Resolve deferred QA R04: validate Ramp construction or document it as a raw boundary DTO with validation at the boundary.",
       "depends_on": [],
       "verification": "cargo test --locked -p ezeyes-core; verify presets, bounds and conversions. Add deterministic q0004_ramp_rejects_ragged_channels to reject mismatched channels and cover invalid lengths under R04.",
-      "state": "not_started",
+      "state": "active",
       "evidence": []
     },
     {

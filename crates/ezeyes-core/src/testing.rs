@@ -67,7 +67,7 @@ impl Gamma for FakeGamma {
 
     fn apply(&mut self, id: u32, ramp: &Ramp) -> Result<(), Error> {
         let (_, current) = self.displays.get_mut(&id).ok_or(Error::NoDisplay)?;
-        if [ramp.r.len(), ramp.g.len(), ramp.b.len()] != [current.len(); 3] {
+        if [ramp.r().len(), ramp.g().len(), ramp.b().len()] != [current.len(); 3] {
             return Err(Error::BadRamp);
         }
         *current = ramp.clone();
@@ -98,8 +98,9 @@ pub fn contract(g: &mut impl Gamma, len: usize) -> Result<(), String> {
     {
         return Err("displays() returned duplicate ids".into());
     }
-    let mut dim = Ramp::identity(len);
-    dim.b.iter_mut().for_each(|v| *v /= 2);
+    let base = Ramp::identity(len);
+    let dim_b = base.b().iter().map(|v| v / 2).collect();
+    let dim = Ramp::from_raw_for_test(base.r().to_vec(), base.g().to_vec(), dim_b);
     let applied = g.apply(id, &dim);
     let restored = g.restore(id);
     restored.map_err(|e| format!("restore: {e:?}"))?;
@@ -124,8 +125,10 @@ pub fn contract(g: &mut impl Gamma, len: usize) -> Result<(), String> {
     if rejected != Err(Error::BadRamp) {
         return Err("wrong length must yield BadRamp".into());
     }
-    let mut ragged = Ramp::identity(len);
-    ragged.b.pop();
+    let base = Ramp::identity(len);
+    let mut short_b = base.b().to_vec();
+    let _ = short_b.pop();
+    let ragged = Ramp::from_raw_for_test(base.r().to_vec(), base.g().to_vec(), short_b);
     let rejected = g.apply(id, &ragged);
     g.restore(id)
         .map_err(|e| format!("restore after ragged apply: {e:?}"))?;
