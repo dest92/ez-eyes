@@ -20,7 +20,7 @@ This file is the canonical repository entry point. Follow linked rules for the t
 - Maximum 300 lines per Rust file, approximately 50 per function. Measure idle CPU, memory, latency and release size.
 - Every bug and every review/QA finding MUST become a deterministic regression test or harness eval, committed with its fix. See [testing](docs/testing.md) and [regressions](tests/regressions/README.md).
 - Follow the [determinism rules](docs/testing.md#determinism-rules), including opt-in hardware tests.
-- Respect [team ownership](docs/team.md) and the [SDLC](docs/sdlc.md).
+- Respect [team ownership](docs/team.md) and the [SDLC](docs/sdlc.md): spec first (user stories + Given/When/Then in `docs/specs/`), then TDD, then review before any push.
 
 ## Read on demand
 

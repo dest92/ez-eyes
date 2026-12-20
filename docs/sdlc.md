@@ -3,11 +3,12 @@
 ## Issue workflow
 
 1. **Issue.** The Orchestrator assigns a small task from [features.json](features.json) with observable behavior, exact acceptance checks, scope, owned files and dependencies. The Architect records design decisions. QA confirms the acceptance criteria.
-2. **Branch.** Create `feat/<issue>-<slug>`, `fix/<issue>-<slug>` or `chore/<issue>-<slug>` from the latest integrated state. Follow the [team coordination rules](team.md). Inspect status and run `just init`.
-3. **TDD.** Demonstrate the expected failure, implement the smallest complete solution and refactor with green tests. Apply the [mandatory regression rule](../AGENTS.md#hard-constraints) to bugs and findings using the [regression template](../tests/regressions/README.md).
-4. **Local verification.** Run `just fmt`, `just check-all` and task-specific checks. Fix recoverable failures, rerun gates and record actual commands, outcomes and environment.
-5. **Review + QA.** The Reviewer checks the diff and QA reproduces acceptance and regression evidence. Persist reports under [docs/qa/](qa/) and return findings to the Implementer.
-6. **Merge.** The Orchestrator integrates when the definition of Done is met and integration is authorized. Use atomic [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): validate presets`, `fix(platform): restore captured ramp`).
+2. **Spec (SDD).** Before any code, write `docs/specs/<issue>-<slug>.md` from the [spec template](specs/TEMPLATE.md): user stories (`As a <user>, I want <goal>, so that <benefit>`) with numbered Given/When/Then acceptance criteria, out-of-scope items and the tests that will prove each criterion. QA approves the spec before implementation starts.
+3. **Branch.** Create `feat/<issue>-<slug>`, `fix/<issue>-<slug>` or `chore/<issue>-<slug>` from the latest integrated state. Follow the [team coordination rules](team.md). Inspect status and run `just init`.
+4. **TDD.** Write one failing test per acceptance criterion first (red), implement the smallest complete solution and refactor with green tests. Apply the [mandatory regression rule](../AGENTS.md#hard-constraints) to bugs and findings using the [regression template](../tests/regressions/README.md).
+5. **Local verification.** Run `just fmt`, `just check-all` and task-specific checks. Fix recoverable failures, rerun gates and record actual commands, outcomes and environment.
+6. **Review before push.** No branch is pushed before review: the Reviewer checks the diff against the spec and QA reproduces acceptance and regression evidence. Persist reports under [docs/qa/](qa/) and return findings to the Implementer.
+7. **Push + merge.** Push only after a PASS review. The Orchestrator integrates when the definition of Done is met and integration is authorized. Use atomic [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): validate presets`, `fix(platform): restore captured ramp`).
 
 ## State and continuity
 
@@ -17,6 +18,7 @@ The issue is the work contract. Update [progress.md](progress.md) at role/sessio
 
 ## Definition of Done
 
+- [ ] An approved spec exists and every acceptance criterion maps to a test that was written before the code.
 - [ ] Acceptance behavior works within scope and relevant tests cover it.
 - [ ] The mandatory regression rule is satisfied and its evals pass.
 - [ ] `just check-all` and the CI matrix pass. Follow the [testing strategy](testing.md) for applicable test levels and hardware evidence.
