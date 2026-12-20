@@ -12,6 +12,7 @@ mod q0014_active_chip_unique;
 mod q0015_schedule_line;
 mod q0016_rejected_ramp_degrades_to_strongest_accepted;
 mod q0017_limited_state_and_unlock_intent;
+mod q0018_every_error_has_a_message;
 mod t0000_restore_after_failed_apply;
 mod t0001_max_display_id;
 mod t0002_clock_overflow;
