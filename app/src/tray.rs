@@ -1,5 +1,6 @@
 //! System tray icon and menu using `tray-icon` (with re-exported `muda`).
 
+use ezeyes::messages::Notice;
 use ezeyes::ui::Msg;
 use ezeyes_core::Preset;
 use std::collections::BTreeMap;
@@ -25,7 +26,7 @@ impl Tray {
         let icon = build_icon(paused).map_err(|_| failed())?;
         let tray_icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
-            .with_tooltip("ezeyes")
+            .with_tooltip(Notice::TrayTooltip.text())
             .with_icon(icon)
             .build()
             .map_err(|_| failed())?;
@@ -61,13 +62,13 @@ impl Tray {
 /// Builds the tray menu and the map from item ids to UI messages.
 fn build_menu() -> Result<(Menu, Arc<BTreeMap<tray_icon::menu::MenuId, Msg>>), String> {
     let menu = Menu::new();
-    let day = MenuItem::new("Day (6500 K)", true, None);
-    let evening = MenuItem::new("Evening (3500 K)", true, None);
-    let night = MenuItem::new("Night (2700 K)", true, None);
-    let late = MenuItem::new("Late night (1900 K)", true, None);
-    let toggle = MenuItem::new("Pause / Resume", true, None);
-    let settings = MenuItem::new("Open settings", true, None);
-    let quit = MenuItem::new("Quit", true, None);
+    let day = MenuItem::new(Notice::TrayDay.text(), true, None);
+    let evening = MenuItem::new(Notice::TrayEvening.text(), true, None);
+    let night = MenuItem::new(Notice::TrayNight.text(), true, None);
+    let late = MenuItem::new(Notice::TrayLateNight.text(), true, None);
+    let toggle = MenuItem::new(Notice::TrayTogglePause.text(), true, None);
+    let settings = MenuItem::new(Notice::TrayOpenSettings.text(), true, None);
+    let quit = MenuItem::new(Notice::TrayQuit.text(), true, None);
 
     let mut actions = BTreeMap::new();
     actions.insert(day.id().clone(), Msg::TrayPreset(Preset::Day));
