@@ -1,24 +1,27 @@
 //! Isolated Win32 GDI FFI wrapper for per-display gamma ramps.
 // Justified: calling Win32 GDI gamma and monitor enumeration APIs requires `unsafe`.
 #![allow(unsafe_code)]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 use std::ffi::c_void;
 use std::mem::size_of;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use ezeyes_core::Error;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, LPARAM, RECT, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, LPARAM, RECT, WAIT_OBJECT_0,
+};
 use windows::Win32::Graphics::Gdi::{
     CreateDCW, DeleteDC, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
 };
+use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows::Win32::System::Threading::{
-    CreateEventW, EVENT_MODIFY_STATE, GetCurrentProcess, INFINITE, OpenEventW, SetEvent,
-    SetProcessWorkingSetSize, WaitForSingleObject,
+    CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, GetExitCodeProcess, INFINITE, OpenEventW,
+    SetEvent, WaitForSingleObject,
 };
 use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
 use windows::Win32::UI::ColorSystem::{GetDeviceGammaRamp, SetDeviceGammaRamp};
-use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+use windows::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{BOOL, PCWSTR, w};
 
 /// Fixed Win32 GDI gamma ramp layout: 3 channels x 256 `u16` entries (1536 bytes).
@@ -40,6 +43,9 @@ impl Drop for DcGuard {
 }
 
 fn open_display_dc(device: &str) -> Result<DcGuard, Error> {
+    if device.contains('\0') {
+        return Err(Error::NoDisplay);
+    }
     let wide: Vec<u16> = device.encode_utf16().chain(std::iter::once(0)).collect();
     // SAFETY: `wide` is null-terminated and lives for the duration of `CreateDCW`.
     // Passing null driver/port and `None` devmode selects the display device by name.
@@ -50,40 +56,49 @@ fn open_display_dc(device: &str) -> Result<DcGuard, Error> {
     Ok(DcGuard(hdc))
 }
 
+/// Win32 `EnumDisplayMonitors` callback collecting device names into `lparam`.
+///
+/// # Safety
+/// - `hmonitor` must be a valid monitor handle provided by `EnumDisplayMonitors`.
+/// - `lparam` must be either `0` or a valid, exclusively borrowed `*mut Vec<String>`
+///   that remains live for the synchronous duration of `EnumDisplayMonitors`.
 unsafe extern "system" fn monitor_enum_proc(
     hmonitor: HMONITOR,
     _hdc: HDC,
     _rect: *mut RECT,
     lparam: LPARAM,
 ) -> BOOL {
-    if lparam.0 == 0 {
-        return BOOL(0);
-    }
-    let mut info = MONITORINFOEXW::default();
-    let Ok(cb_size) = u32::try_from(size_of::<MONITORINFOEXW>()) else {
-        return BOOL(0);
-    };
-    info.monitorInfo.cbSize = cb_size;
-    // SAFETY: `hmonitor` is provided by `EnumDisplayMonitors`, and `info` is a valid
-    // `MONITORINFOEXW` whose `monitorInfo.cbSize` is initialized to its full size.
-    if !unsafe { GetMonitorInfoW(hmonitor, (&raw mut info).cast()) }.as_bool() {
-        return BOOL(1);
-    }
-    let end = info
-        .szDevice
-        .iter()
-        .position(|&ch| ch == 0)
-        .unwrap_or(info.szDevice.len());
-    if let Some(slice) = info.szDevice.get(..end) {
-        let name = String::from_utf16_lossy(slice);
-        if !name.is_empty() {
-            // SAFETY: `enum_display_names` passes a valid `&mut Vec<String>` pointer via
-            // `lparam` that remains live and exclusively borrowed for this synchronous call.
-            let names = unsafe { &mut *(lparam.0 as *mut Vec<String>) };
-            names.push(name);
+    catch_unwind(AssertUnwindSafe(|| {
+        if lparam.0 == 0 {
+            return BOOL(0);
         }
-    }
-    BOOL(1)
+        let mut info = MONITORINFOEXW::default();
+        let Ok(cb_size) = u32::try_from(size_of::<MONITORINFOEXW>()) else {
+            return BOOL(0);
+        };
+        info.monitorInfo.cbSize = cb_size;
+        // SAFETY: `hmonitor` is provided by `EnumDisplayMonitors`, and `info` is a valid
+        // `MONITORINFOEXW` whose `monitorInfo.cbSize` is initialized to its full size.
+        if !unsafe { GetMonitorInfoW(hmonitor, (&raw mut info).cast()) }.as_bool() {
+            return BOOL(1);
+        }
+        let end = info
+            .szDevice
+            .iter()
+            .position(|&ch| ch == 0)
+            .unwrap_or(info.szDevice.len());
+        if let Some(slice) = info.szDevice.get(..end) {
+            let name = String::from_utf16_lossy(slice);
+            if !name.is_empty() {
+                // SAFETY: `enum_display_names` passes a valid `&mut Vec<String>` pointer via
+                // `lparam` that remains live and exclusively borrowed for this synchronous call.
+                let names = unsafe { &mut *(lparam.0 as *mut Vec<String>) };
+                names.push(name);
+            }
+        }
+        BOOL(1)
+    }))
+    .unwrap_or(BOOL(0))
 }
 
 pub(crate) fn enum_display_names() -> Result<Vec<String>, Error> {
@@ -124,6 +139,7 @@ pub fn local_utc_offset_secs() -> i32 {
     let bias_mins = match id {
         1 => info.Bias.saturating_add(info.StandardBias),
         2 => info.Bias.saturating_add(info.DaylightBias),
+        u32::MAX => 0, // TIME_ZONE_ID_INVALID: fall back to UTC+0.
         _ => info.Bias,
     };
     bias_mins.saturating_neg().saturating_mul(60)
@@ -139,12 +155,18 @@ pub struct FocusEvent(HANDLE);
 unsafe impl Send for FocusEvent {}
 
 impl FocusEvent {
-    /// Creates (or opens) the session-local focus event.
+    /// Creates the session-local focus event, refusing pre-existing squatted events.
     #[must_use]
     pub fn create() -> Option<Self> {
         // SAFETY: `FOCUS_EVENT_NAME` is a valid static null-terminated UTF-16 string.
         let handle = unsafe { CreateEventW(None, false, false, FOCUS_EVENT_NAME) }.ok()?;
-        if handle.is_invalid() {
+        // SAFETY: `GetLastError` reads the calling thread's error code immediately after create.
+        let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+        if handle.is_invalid() || already_exists {
+            if !handle.is_invalid() {
+                // SAFETY: `handle` was returned by `CreateEventW` and is closed once here.
+                let _ = unsafe { CloseHandle(handle) };
+            }
             None
         } else {
             Some(Self(handle))
@@ -182,35 +204,96 @@ pub fn signal_focus_window() -> bool {
     ok
 }
 
-/// Launches an elevated `reg.exe` command via UAC (`runas`) to enable full gamma range.
-/// Never modifies HKLM silently; the user explicitly approves or cancels the UAC prompt.
-///
-/// # Errors
-/// Returns [`Error::Unsupported`] if elevation is cancelled or fails to launch.
-pub fn unlock_gamma_range() -> Result<(), Error> {
-    let verb = w!("runas");
-    let file = w!("reg.exe");
-    let params = w!(
-        "add \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ICM\" /v GdiIccGammaRange /t REG_DWORD /d 256 /f"
-    );
-    // SAFETY: all strings are static null-terminated UTF-16 literals valid for the call.
-    let result = unsafe { ShellExecuteW(None, verb, file, params, PCWSTR::null(), SW_HIDE) };
-    // Per Win32 docs, ShellExecuteW returns a value > 32 on success.
-    if (result.0 as usize) > 32 {
-        Ok(())
-    } else {
-        Err(Error::Unsupported)
+/// RAII guard that closes an owned Win32 kernel handle on drop.
+struct HandleGuard(HANDLE);
+
+impl Drop for HandleGuard {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            // SAFETY: `self.0` is an owned Win32 handle closed once here.
+            let _ = unsafe { CloseHandle(self.0) };
+        }
+    }
+}
+fn system_reg_exe_wide() -> Result<Vec<u16>, Error> {
+    let mut buf = vec![0u16; 260];
+    // SAFETY: `buf` is a writable UTF-16 slice of length `buf.len()`.
+    let len = unsafe { GetSystemDirectoryW(Some(&mut buf)) } as usize;
+    if len == 0 || len >= buf.len() {
+        return Err(Error::Unsupported);
+    }
+    let slice = buf.get(..len).ok_or(Error::Unsupported)?;
+    let dir = String::from_utf16_lossy(slice);
+    let path = crate::format_reg_exe_path(&dir)?;
+    Ok(path.encode_utf16().chain(std::iter::once(0)).collect())
+}
+
+/// Session-local Windows single-instance mutex (`Local\ezeyes-single-instance`).
+pub struct SingleInstance {
+    _guard: HandleGuard,
+    is_single: bool,
+}
+
+impl SingleInstance {
+    /// Attempts to acquire the session-scoped single-instance mutex.
+    ///
+    /// # Errors
+    /// Returns [`Error::Unsupported`] if `CreateMutexW` fails.
+    pub fn acquire() -> Result<Self, Error> {
+        let name = w!("Local\\ezeyes-single-instance");
+        // SAFETY: `name` is a valid static null-terminated UTF-16 literal.
+        let handle = unsafe { CreateMutexW(None, false, name) }.map_err(|_| Error::Unsupported)?;
+        if handle.is_invalid() {
+            return Err(Error::Unsupported);
+        }
+        // SAFETY: `GetLastError` reads the calling thread's error code immediately after create.
+        let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+        Ok(Self {
+            _guard: HandleGuard(handle),
+            is_single: !already_exists,
+        })
+    }
+
+    #[must_use]
+    pub const fn is_single(&self) -> bool {
+        self.is_single
     }
 }
 
-/// Hints Windows to trim unneeded resident physical pages from the process working set.
+/// Launches an elevated `%SystemRoot%\System32\reg.exe` command via UAC (`runas`) to enable
+/// full gamma range, waiting briefly and checking its exit code.
+/// Never modifies HKLM silently; the user explicitly approves or cancels the UAC prompt.
 ///
-/// This lowers Working Set (by moving idle pages to the standby list/pagefile) and
-/// does **not** reduce Private Bytes or free heap allocations.
-pub fn trim_working_set() {
-    // SAFETY: GetCurrentProcess returns a pseudo-handle that needs no closing, and
-    // passing `usize::MAX` for both min and max asks the OS to trim the working set.
-    unsafe {
-        let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+/// # Errors
+/// Returns [`Error::Unsupported`] if elevation is cancelled, fails to launch, times out,
+/// or `reg.exe` exits with a non-zero status.
+pub fn unlock_gamma_range() -> Result<(), Error> {
+    const UNLOCK_WAIT_MS: u32 = 60_000;
+    let file_wide = system_reg_exe_wide()?;
+    let cb_size = u32::try_from(size_of::<SHELLEXECUTEINFOW>()).map_err(|_| Error::Unsupported)?;
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: cb_size,
+        fMask: SEE_MASK_NOCLOSEPROCESS,
+        lpVerb: w!("runas"),
+        lpFile: PCWSTR(file_wide.as_ptr()),
+        lpParameters: w!(
+            "add \"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ICM\" /v GdiIccGammaRange /t REG_DWORD /d 256 /f"
+        ),
+        nShow: SW_SHOWNORMAL.0,
+        ..SHELLEXECUTEINFOW::default()
+    };
+    // SAFETY: `cbSize` is initialized, `file_wide` outlives the call, and verb/params are static.
+    unsafe { ShellExecuteExW(&raw mut info) }.map_err(|_| Error::Unsupported)?;
+    if info.hProcess.is_invalid() {
+        return Err(Error::Unsupported);
     }
+    let proc = HandleGuard(info.hProcess);
+    // SAFETY: `proc.0` is a valid process handle returned by `ShellExecuteExW`.
+    if unsafe { WaitForSingleObject(proc.0, UNLOCK_WAIT_MS) } != WAIT_OBJECT_0 {
+        return Err(Error::Unsupported);
+    }
+    let mut exit_code: u32 = 1;
+    // SAFETY: `proc.0` is valid and `exit_code` is writable.
+    unsafe { GetExitCodeProcess(proc.0, &raw mut exit_code) }.map_err(|_| Error::Unsupported)?;
+    crate::check_exit_code(exit_code)
 }

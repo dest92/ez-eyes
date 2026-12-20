@@ -96,7 +96,7 @@ impl Tone {
         reason = "mired interpolation is clamped within MIN_KELVIN..=MAX_KELVIN (1000..=6500)"
     )]
     pub fn interpolate(from: Self, to: Self, t: f32) -> Self {
-        if t <= 0.0 {
+        if !t.is_finite() || t <= 0.0 {
             return from;
         }
         if t >= 1.0 {

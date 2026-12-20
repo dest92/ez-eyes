@@ -109,12 +109,17 @@ mod imp {
                 .ok_or_else(|| map_cg_error(s.0))
         }
 
+        const MAX_ACTIVE_DISPLAYS: u32 = 1024;
+
         pub(super) fn active_displays() -> Result<Vec<u32>, Error> {
             let mut count: u32 = 0;
             // SAFETY: Null output pointer queries only the active display count.
             check(unsafe { CGGetActiveDisplayList(0, std::ptr::null_mut(), &raw mut count) })?;
             if count == 0 {
                 return Ok(Vec::new());
+            }
+            if count > MAX_ACTIVE_DISPLAYS {
+                return Err(Error::Unsupported);
             }
             let (mut ids, mut actual) = (vec![0u32; count as usize], 0u32);
             // SAFETY: `ids` has `count` elements and stays valid for the call.

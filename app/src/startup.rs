@@ -1,6 +1,10 @@
 //! Pure startup mode parsing, second-launch policy, and gamma reset helper.
 
 use ezeyes_core::{Error, Gamma, Ramp};
+use std::time::Duration;
+
+/// Minimum interval between consecutive focus-event notifications (rate limit).
+pub const FOCUS_MIN_INTERVAL: Duration = Duration::from_millis(500);
 
 /// Action selected from command-line arguments (excluding `argv[0]`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -8,6 +12,7 @@ pub enum LaunchMode {
     Version,
     Reset,
     Run { open_window: bool },
+    UnknownArg,
 }
 
 /// Action selected after checking single-instance ownership.
@@ -20,18 +25,41 @@ pub enum InstanceAction {
 
 /// Parses CLI arguments into a [`LaunchMode`].
 /// Defaults to opening the settings window; `--minimized` starts tray-only.
+/// Rejects any unknown flag or positional argument with [`LaunchMode::UnknownArg`].
 #[must_use]
 pub fn parse_args(args: &[&str]) -> LaunchMode {
-    if args.iter().any(|arg| *arg == "--version" || *arg == "-V") {
-        return LaunchMode::Version;
+    let mut version = false;
+    let mut reset = false;
+    let mut minimized = false;
+    for &arg in args {
+        match arg {
+            "--version" | "-V" => version = true,
+            "--reset" => reset = true,
+            "--minimized" => minimized = true,
+            _ => return LaunchMode::UnknownArg,
+        }
     }
-    if args.contains(&"--reset") {
-        return LaunchMode::Reset;
+    if version {
+        LaunchMode::Version
+    } else if reset {
+        LaunchMode::Reset
+    } else {
+        LaunchMode::Run {
+            open_window: !minimized,
+        }
     }
-    let minimized = args.contains(&"--minimized");
-    LaunchMode::Run {
-        open_window: !minimized,
-    }
+}
+
+/// Returns `true` when `--reset` is safe to execute (no other instance owns the lock).
+#[must_use]
+pub const fn reset_allowed(is_single: bool) -> bool {
+    is_single
+}
+
+/// Returns `true` when a focus notification may be emitted without violating `min_interval`.
+#[must_use]
+pub fn should_emit_focus(last: Option<Duration>, now: Duration, min_interval: Duration) -> bool {
+    last.is_none_or(|prev| now.saturating_sub(prev) >= min_interval)
 }
 
 /// Decides what the current process should do given single-instance ownership.

@@ -6,6 +6,7 @@ use ezeyes_core::{Clock, Engine, Gamma, Tone};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 /// Capacity of the reliable command queue (committed applies, restore, shutdown).
 pub const CMD_CAPACITY: usize = 16;
@@ -49,8 +50,8 @@ impl PreviewSlot {
         if let Ok(mut guard) = self.inner.lock() {
             guard.pending = Some((generation, tone));
             guard.dirty = true;
+            self.wake.notify_one();
         }
-        self.wake.notify_one();
     }
 
     fn take(&self) -> Option<(u64, Tone)> {
@@ -63,8 +64,8 @@ impl PreviewSlot {
     fn mark_dirty_and_notify(&self) {
         if let Ok(mut guard) = self.inner.lock() {
             guard.dirty = true;
+            self.wake.notify_one();
         }
-        self.wake.notify_one();
     }
 
     fn notify_lock_free(&self) {
@@ -72,6 +73,7 @@ impl PreviewSlot {
     }
 
     fn wait_for_work(&self, shutdown: &AtomicBool) -> bool {
+        const POLL_INTERVAL: Duration = Duration::from_millis(100);
         if shutdown.load(Ordering::Acquire) {
             return false;
         }
@@ -79,8 +81,8 @@ impl PreviewSlot {
             return false;
         };
         while !guard.dirty && guard.pending.is_none() && !shutdown.load(Ordering::Acquire) {
-            guard = match self.wake.wait(guard) {
-                Ok(g) => g,
+            guard = match self.wake.wait_timeout(guard, POLL_INTERVAL) {
+                Ok((g, _)) => g,
                 Err(_) => return false,
             };
         }
