@@ -1,6 +1,6 @@
 //! Safe Windows gamma backend implementing `ezeyes_core::Gamma`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ezeyes_core::{Error, Gamma, Ramp};
 
@@ -26,21 +26,71 @@ impl WindowsGamma {
     }
 }
 
-fn ramp_to_raw(_ramp: &Ramp) -> Result<RawRamp, Error> {
-    Err(Error::Unsupported)
+impl Drop for WindowsGamma {
+    fn drop(&mut self) {
+        for state in self.displays.values() {
+            if let Some(original) = &state.original {
+                let _ = windows_gdi::set_gamma_ramp(&state.device, original);
+            }
+        }
+    }
 }
 
-#[allow(dead_code)]
-fn raw_to_ramp(_raw: &RawRamp) -> Ramp {
-    Ramp::identity(GDI_RAMP_LEN)
+fn ramp_to_raw(ramp: &Ramp) -> Result<RawRamp, Error> {
+    if [ramp.r.len(), ramp.g.len(), ramp.b.len()] != [GDI_RAMP_LEN; 3] {
+        return Err(Error::BadRamp);
+    }
+    let r: [u16; GDI_RAMP_LEN] = ramp.r.as_slice().try_into().map_err(|_| Error::BadRamp)?;
+    let g: [u16; GDI_RAMP_LEN] = ramp.g.as_slice().try_into().map_err(|_| Error::BadRamp)?;
+    let b: [u16; GDI_RAMP_LEN] = ramp.b.as_slice().try_into().map_err(|_| Error::BadRamp)?;
+    Ok([r, g, b])
+}
+
+#[cfg(test)]
+fn raw_to_ramp(raw: &RawRamp) -> Ramp {
+    let [r, g, b] = raw;
+    Ramp {
+        r: r.to_vec(),
+        g: g.to_vec(),
+        b: b.to_vec(),
+    }
+}
+
+fn alloc_id(displays: &BTreeMap<u32, DisplayState>, next_id: &mut u32) -> Option<u32> {
+    for _ in 0..=u32::MAX {
+        let candidate = *next_id;
+        *next_id = next_id.wrapping_add(1);
+        if !displays.contains_key(&candidate) {
+            return Some(candidate);
+        }
+    }
+    None
 }
 
 fn sync_displays(
-    _displays: &mut BTreeMap<u32, DisplayState>,
-    _next_id: &mut u32,
-    _names: &[String],
+    displays: &mut BTreeMap<u32, DisplayState>,
+    next_id: &mut u32,
+    names: &[String],
 ) -> Vec<u32> {
-    Vec::new()
+    let connected: BTreeSet<&str> = names.iter().map(String::as_str).collect();
+    displays.retain(|_, state| connected.contains(state.device.as_str()));
+
+    for name in connected {
+        if displays.values().any(|state| state.device == name) {
+            continue;
+        }
+        if let Some(id) = alloc_id(displays, next_id) {
+            displays.insert(
+                id,
+                DisplayState {
+                    device: name.to_owned(),
+                    original: None,
+                },
+            );
+        }
+    }
+
+    displays.keys().copied().collect()
 }
 
 impl Gamma for WindowsGamma {
@@ -50,14 +100,21 @@ impl Gamma for WindowsGamma {
     }
 
     fn apply(&mut self, id: u32, ramp: &Ramp) -> Result<(), Error> {
-        let _raw = ramp_to_raw(ramp)?;
-        let _ = id;
-        Err(Error::Unsupported)
+        let state = self.displays.get_mut(&id).ok_or(Error::NoDisplay)?;
+        let raw = ramp_to_raw(ramp)?;
+        if state.original.is_none() {
+            let baseline = windows_gdi::get_gamma_ramp(&state.device)?;
+            state.original = Some(baseline);
+        }
+        windows_gdi::set_gamma_ramp(&state.device, &raw)
     }
 
     fn restore(&mut self, id: u32) -> Result<(), Error> {
-        let _ = id;
-        Err(Error::Unsupported)
+        let state = self.displays.get(&id).ok_or(Error::NoDisplay)?;
+        if let Some(original) = &state.original {
+            windows_gdi::set_gamma_ramp(&state.device, original)?;
+        }
+        Ok(())
     }
 }
 
