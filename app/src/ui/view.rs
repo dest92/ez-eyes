@@ -8,7 +8,7 @@ use iced::widget::{button, column, container, row, stack, text, toggler};
 use iced::{Alignment, Element, Length, Padding, Size};
 
 /// Quiet Dusk settings window size in logical pixels.
-pub const WINDOW_SIZE: Size = Size::new(460.0, 560.0);
+pub const WINDOW_SIZE: Size = Size::new(460.0, 520.0);
 
 /// Renders the Quiet Dusk settings window from the pure UI [`State`].
 #[must_use]
@@ -43,7 +43,7 @@ pub fn settings_view(state: &State) -> Element<'_, Msg> {
         ),
     ]
     .spacing(theme::SPACE_MD)
-    .padding(Padding::from([theme::SPACE_SM, theme::SPACE_XL]).bottom(theme::SPACE_LG))
+    .padding(Padding::from([theme::SPACE_XS, theme::SPACE_XL]).bottom(theme::SPACE_MD))
     .width(Length::Fill);
 
     container(
