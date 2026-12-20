@@ -8,7 +8,7 @@ A lightweight, cross-platform blue-light filter written in Rust (edition 2024) a
 
 [![CI](https://github.com/dest92/ez-eyes/actions/workflows/ci.yml/badge.svg)](https://github.com/dest92/ez-eyes/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Rust 1.98+](https://img.shields.io/badge/rust-1.98%2B-orange.svg)
+![Rust 1.100+](https://img.shields.io/badge/rust-1.100%2B-orange.svg)
 
 </div>
 

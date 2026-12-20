@@ -49,6 +49,10 @@ pub const fn signal_focus_window() -> bool {
 }
 
 /// Fallback stub for Windows `GdiIccGammaRange` elevation unlock.
+///
+/// # Errors
+///
+/// Always returns [`ezeyes_core::Error::Unsupported`] off Windows.
 #[cfg(not(target_os = "windows"))]
 pub const fn unlock_gamma_range() -> Result<(), ezeyes_core::Error> {
     Err(ezeyes_core::Error::Unsupported)

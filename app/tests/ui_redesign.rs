@@ -47,8 +47,14 @@ fn hero_visual_color_elevation_and_glow() {
     let e_late = sun_elevation(Tone::LATE_NIGHT.kelvin());
     assert!(e_day > e_soft && e_soft > e_eve && e_eve > e_night && e_night > e_late);
     assert!(e_day >= 0.95, "Day should sit fully above horizon");
-    assert!((0.35..=0.58).contains(&e_eve), "Evening should be roughly half-set: {e_eve}");
-    assert!(e_late > 0.0 && e_late <= 0.22, "Late night should be a low sliver: {e_late}");
+    assert!(
+        (0.35..=0.58).contains(&e_eve),
+        "Evening should be roughly half-set: {e_eve}"
+    );
+    assert!(
+        e_late > 0.0 && e_late <= 0.22,
+        "Late night should be a low sliver: {e_late}"
+    );
 }
 
 // AC2: Sun rise/set animation interpolates smoothly in mireds and respects reduced motion.

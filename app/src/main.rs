@@ -112,6 +112,8 @@ fn load_initial_ui() -> (Option<PathBuf>, State) {
 }
 
 fn boot(open_on_start: bool) -> (App, Task<Msg>) {
+    // Only the Windows tray path records an init error on the state.
+    #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
     let (config_path, mut ui_state) = load_initial_ui();
 
     let (writer, writer_rx) = WriterHandle::new();
