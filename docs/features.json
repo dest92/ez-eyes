@@ -80,6 +80,16 @@
       "verification": "just check-all; test messages/state deterministically and opt-in GUI/tray smoke on supported platforms, including slider bursts and exit.",
       "state": "not_started",
       "evidence": []
+    },
+    {
+      "id": "F011",
+      "behavior": "Quiet Dusk horizon sun UI redesign with OFL display serif subset, rising/setting canvas sun hero, 5 unboxed horizon presets, and gradient-track sliders.",
+      "depends_on": [
+        "F008"
+      ],
+      "verification": "cargo test --locked -p ezeyes --test ui_redesign; measure release size and confirm zero idle animation subscription.",
+      "state": "active",
+      "evidence": []
     }
   ]
 }

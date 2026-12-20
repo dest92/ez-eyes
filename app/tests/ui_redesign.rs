@@ -24,7 +24,11 @@ fn hero_visual_color_elevation_and_glow() {
     ] {
         let exp = kelvin_to_rgb(tone.kelvin());
         for (got, want) in [vis.rgb[0], vis.rgb[1], vis.rgb[2]].into_iter().zip(exp) {
-            assert!((got - want).abs() <= 1e-3, "tone {}: {got} vs {want}", tone.kelvin());
+            assert!(
+                (got - want).abs() <= 1e-3,
+                "tone {}: {got} vs {want}",
+                tone.kelvin()
+            );
         }
         assert!((0.0..=1.0).contains(&vis.elevation));
         assert!((0.0..=1.0).contains(&vis.glow));
@@ -43,9 +47,17 @@ fn hero_animation_interpolates_and_respects_reduced_motion() {
     assert_eq!(anim_tone(Tone::DAY, Tone::NIGHT, 0, ANIM_MS), Tone::DAY);
     let mid = anim_tone(Tone::DAY, Tone::NIGHT, ANIM_MS / 2, ANIM_MS);
     assert!(mid.kelvin() < Tone::DAY.kelvin() && mid.kelvin() > Tone::NIGHT.kelvin());
-    assert!(mid.brightness() < Tone::DAY.brightness() && mid.brightness() > Tone::NIGHT.brightness());
-    assert_eq!(anim_tone(Tone::DAY, Tone::NIGHT, ANIM_MS, ANIM_MS), Tone::NIGHT);
-    assert_eq!(anim_tone(Tone::DAY, Tone::NIGHT, ANIM_MS * 2, ANIM_MS), Tone::NIGHT);
+    assert!(
+        mid.brightness() < Tone::DAY.brightness() && mid.brightness() > Tone::NIGHT.brightness()
+    );
+    assert_eq!(
+        anim_tone(Tone::DAY, Tone::NIGHT, ANIM_MS, ANIM_MS),
+        Tone::NIGHT
+    );
+    assert_eq!(
+        anim_tone(Tone::DAY, Tone::NIGHT, ANIM_MS * 2, ANIM_MS),
+        Tone::NIGHT
+    );
     // Reduced motion collapses duration to 0 -> instant target.
     assert_eq!(anim_tone(Tone::DAY, Tone::NIGHT, 0, 0), Tone::NIGHT);
 }
@@ -57,9 +69,19 @@ fn animation_subscription_stops_when_idle() {
     assert!(!state.is_animating());
     let _ = update(&mut state, Msg::SelectPreset(Preset::Night));
     assert!(state.is_animating());
-    let _ = update(&mut state, Msg::AnimTick { elapsed_ms: ANIM_MS / 2 });
+    let _ = update(
+        &mut state,
+        Msg::AnimTick {
+            elapsed_ms: ANIM_MS / 2,
+        },
+    );
     assert!(state.is_animating());
-    let _ = update(&mut state, Msg::AnimTick { elapsed_ms: ANIM_MS });
+    let _ = update(
+        &mut state,
+        Msg::AnimTick {
+            elapsed_ms: ANIM_MS,
+        },
+    );
     assert!(!state.is_animating());
 }
 
@@ -108,10 +130,16 @@ fn layout_tokens_and_font_asset() {
     assert!((WINDOW_SIZE.width - 460.0).abs() <= f32::EPSILON);
     assert!((WINDOW_SIZE.height - 560.0).abs() <= f32::EPSILON);
     let font_bytes = ezeyes::ui::theme::DISPLAY_FONT_BYTES;
-    assert!(font_bytes.len() > 1000, "bundled display font subset missing");
+    assert!(
+        font_bytes.len() > 1000,
+        "bundled display font subset missing"
+    );
     // Valid TrueType/SFNT signature (0x00010000).
     assert_eq!(font_bytes.get(..4), Some(&[0x00, 0x01, 0x00, 0x00][..]));
-    let ofl_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../assets/OFL-CormorantGaramond.txt");
-    assert!(ofl_path.exists(), "OFL license file must ship with font subset");
+    let ofl_path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/OFL-CormorantGaramond.txt");
+    assert!(
+        ofl_path.exists(),
+        "OFL license file must ship with font subset"
+    );
 }
