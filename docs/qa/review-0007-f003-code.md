@@ -44,3 +44,28 @@ Clean, minimal, safe-by-default Windows GDI backend with strict `unsafe` isolati
 - No production `unwrap`/`expect`/`panic`: **OK** (only `unwrap_or(info.szDevice.len())`)
 - No speculative abstractions / no traits added: **OK**
 - Hardware tests marked `#[ignore = "needs display"]`: **OK**
+
+## Round 2
+
+- **Date:** 2026-12-20
+- **Branch / HEAD:** `feat/f003-windows` (`d9e374b`, rebased onto `feat/f001-presets`)
+- **Verdict:** **PASS**
+
+| ID | Status | Verification |
+| --- | --- | --- |
+| F3C-01 | **FIXED** | `windows::tests::mild_ramp_roundtrip_restores_original` (`#[ignore = "needs display"]`) now reads back via `windows_gdi::get_gamma_ramp` before `apply`, after `apply` (verifies `read_applied == mild_raw`), and after idempotent `restore` (verifies `read_restored == baseline`), while keeping `windows_gdi` private. |
+| F3C-02 | **FIXED** | Rebased cleanly onto `feat/f001-presets` using `ramp.r()`/`g()`/`b()`, `Ramp::new(...)`, and `Ramp::from_raw_for_test(...)`. |
+
+### Round 2 Gates
+
+| Command | Exit code | Result |
+| --- | :---: | --- |
+| `cargo fmt --all -- --check` | `0` | Clean |
+| `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` | `0` | Clean |
+| `cargo test --locked --workspace --all-features` | `0` | 28 passed (`regressions`: 5, `smoke`: 1, `presets`: 12, `q0004`: 1, `ramp`: 4, `windows::tests`: 5), 0 failed, 2 ignored (`mild_ramp_roundtrip_restores_original`, `contract_passes`) |
+| `python scripts/check.py file-size` | `0` | `file-size: OK` (`windows.rs`: 251 lines, `windows_gdi.rs`: 109 lines, `windows_hw.rs`: 26 lines) |
+| `python scripts/check.py architecture` | `0` | `architecture: OK` |
+| `python scripts/check.py just-recipes` | `0` | `just-recipes: OK` |
+| `python scripts/check.py line-endings` | `0` | `line-endings: OK` |
+
+Ready to push.
