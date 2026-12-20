@@ -54,5 +54,29 @@ pub const fn unlock_gamma_range() -> Result<(), ezeyes_core::Error> {
     Err(ezeyes_core::Error::Unsupported)
 }
 
+/// Resolves `reg.exe` under the Windows system directory, rejecting empty or NUL-containing paths.
+///
+/// # Errors
+/// Returns [`ezeyes_core::Error::Unsupported`] if `system_dir` is empty, blank, or contains `\0`.
+pub fn format_reg_exe_path(system_dir: &str) -> Result<String, ezeyes_core::Error> {
+    let trimmed = system_dir.trim_end_matches(['\\', '/']);
+    if trimmed.trim().is_empty() || trimmed.contains('\0') {
+        return Err(ezeyes_core::Error::Unsupported);
+    }
+    Ok(format!("{trimmed}\\reg.exe"))
+}
+
+/// Checks a Win32 child process exit code, treating only `0` as success.
+///
+/// # Errors
+/// Returns [`ezeyes_core::Error::Unsupported`] for any non-zero exit code.
+pub const fn check_exit_code(code: u32) -> Result<(), ezeyes_core::Error> {
+    if code == 0 {
+        Ok(())
+    } else {
+        Err(ezeyes_core::Error::Unsupported)
+    }
+}
+
 #[cfg(target_os = "linux")]
 pub mod x11;
