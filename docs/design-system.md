@@ -188,3 +188,13 @@ Source of truth: [assets/icon.svg](../assets/icon.svg) (active) and [assets/icon
   - **`On` state:** Filled `#1E1A16` rounded badge, warm amber sun (`#D99A4E` / `#E5A95C` crown) nestled inside a warm-cream (`#E8DDD0`) eye aperture above a calm horizon cut.
   - **`Paused` state:** Outlined `#1E1A16` backing with thick `#B5A492` hollow ring/eye silhouette and a **45° diagonal slash** (`#B5A492` with charcoal halo) — zero amber fill, unmistakable by **shape and fill alone**.
 - **Tooltip text:** Matches tray status line (`ezeyes: On — 2700 K, 40%` or `ezeyes: Paused`).
+
+---
+
+## 10. Quiet Dusk Redesign (F011)
+
+- **Mood:** quiet dusk — a sun setting over a warm horizon with Japanese-minimal restraint (*ma*). **Only the sun glows**; all controls recede into the warm-dark earth family with one amber/ember accent.
+- **Display typography:** embeds one tiny OFL display-serif subset (`assets/cormorant-garamond-subset.ttf`, `29.8 KB`, license at `assets/OFL-CormorantGaramond.txt`) for the large Kelvin numeral (`46 px`). Small UI labels keep the OS system sans.
+- **Horizon sun hero (`app/src/ui/hero.rs`):** `iced::widget::canvas` (`tiny-skia`) renders the tone-tinted dusk sky, subtle static cached grain (no drop shadows), crisp `1 px` horizon line, and rising/setting sun disc filled with the real core LUT RGB. Animates smoothly over `250 ms` via `iced::window::frames()` **only** while transitioning (zero CPU when idle; `0 ms` under reduced motion).
+- **Horizon preset row (`app/src/ui/horizon_presets.rs`):** five unboxed items (`Day`, `Soft`, `Evening`, `Night`, `Late night`) resting along the horizon with LUT swatch dot, name, and Kelvin. Only the active item uses the amber accent underline + `✓` non-color cue.
+- **Gradient-track sliders (`app/src/ui/slider_track.rs`):** Warmth runs `1000 K` (left, warm) → `6500 K` (right, cool) via `kelvin_to_rgb`; Brightness runs dark → light tinted by the current tone. Crisp un-glowing circular handle.
