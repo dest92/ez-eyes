@@ -7,7 +7,7 @@ use iced::widget::{button, column, container, row, slider, text, toggler};
 use iced::{Alignment, Element, Length, Size};
 
 /// Fixed compact settings window size in logical pixels.
-pub const WINDOW_SIZE: Size = Size::new(400.0, 320.0);
+pub const WINDOW_SIZE: Size = Size::new(400.0, 350.0);
 
 /// Renders the compact settings window from the pure UI [`State`].
 pub fn settings_view(state: &State) -> Element<'_, Msg> {
@@ -34,7 +34,10 @@ pub fn settings_view(state: &State) -> Element<'_, Msg> {
     let mut content = column![
         header_section(variant, &vm),
         toggle,
-        presets_card(variant, vm.selected_label),
+        text(vm.schedule_line)
+            .size(theme::TYPE_SCALE.caption)
+            .color(tokens.text_muted),
+        presets_card(variant, vm.active_chip),
         sliders_card(variant, vm.draft_kelvin, vm.draft_brightness_pct),
     ]
     .spacing(theme::SPACE_MD)
@@ -73,22 +76,27 @@ fn header_section(variant: Variant, vm: &crate::ui::ViewModel) -> Element<'stati
     .into()
 }
 
-fn presets_card(variant: Variant, selected_label: &'static str) -> Element<'static, Msg> {
+fn presets_card(variant: Variant, active_chip: Option<&'static str>) -> Element<'static, Msg> {
     container(
         row![
-            preset_btn(variant, "Day", Preset::Day, selected_label == "Day"),
+            preset_btn(variant, "Day", Preset::Day, active_chip == Some("Day")),
             preset_btn(
                 variant,
                 "Evening",
                 Preset::Evening,
-                selected_label == "Evening"
+                active_chip == Some("Evening")
             ),
-            preset_btn(variant, "Night", Preset::Night, selected_label == "Night"),
+            preset_btn(
+                variant,
+                "Night",
+                Preset::Night,
+                active_chip == Some("Night")
+            ),
             preset_btn(
                 variant,
                 "Late night",
                 Preset::LateNight,
-                selected_label == "Late night"
+                active_chip == Some("Late night")
             ),
         ]
         .spacing(theme::SPACE_SM),
@@ -163,7 +171,12 @@ fn preset_btn(
     preset: Preset,
     selected: bool,
 ) -> Element<'static, Msg> {
-    button(text(label).size(theme::TYPE_SCALE.caption))
+    let text_label = if selected {
+        format!("✓ {label}")
+    } else {
+        label.to_string()
+    };
+    button(text(text_label).size(theme::TYPE_SCALE.caption))
         .padding([theme::SPACE_SM, theme::SPACE_MD])
         .style(move |_theme, status| theme::preset_chip_style(variant, selected, status))
         .on_press(Msg::SelectPreset(preset))

@@ -235,9 +235,16 @@ fn open_settings(app: &mut App) -> Task<Msg> {
     if let Some(id) = app.window_id {
         return window::gain_focus(id);
     }
+    let icon = window::icon::from_rgba(
+        ui::icon::app_icon_rgba(!app.ui.config.enabled),
+        ui::icon::ICON_SIZE,
+        ui::icon::ICON_SIZE,
+    )
+    .ok();
     let (id, task) = window::open(window::Settings {
         size: ui_view::WINDOW_SIZE,
         resizable: false,
+        icon,
         ..window::Settings::default()
     });
     app.window_id = Some(id);

@@ -49,7 +49,7 @@ impl Tray {
         menu.append_items(&items)
             .map_err(|err| format!("tray menu error: {err}"))?;
 
-        let icon = build_icon().map_err(|err| format!("tray icon error: {err}"))?;
+        let icon = build_icon(false).map_err(|err| format!("tray icon error: {err}"))?;
         let tray_icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip("ezeyes")
@@ -71,21 +71,11 @@ impl Tray {
     }
 }
 
-fn build_icon() -> Result<Icon, tray_icon::BadIcon> {
-    const SIZE: u32 = 16;
-    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let dx = i32::try_from(x).unwrap_or(0) - 7;
-            let dy = i32::try_from(y).unwrap_or(0) - 7;
-            let inside = dx * dx + dy * dy <= 49;
-            if inside {
-                // Warm amber dot.
-                rgba.extend_from_slice(&[245, 166, 35, 255]);
-            } else {
-                rgba.extend_from_slice(&[0, 0, 0, 0]);
-            }
-        }
-    }
-    Icon::from_rgba(rgba, SIZE, SIZE)
+fn build_icon(paused: bool) -> Result<Icon, tray_icon::BadIcon> {
+    let rgba = ezeyes::ui::icon::app_icon_rgba(paused);
+    Icon::from_rgba(
+        rgba,
+        ezeyes::ui::icon::ICON_SIZE,
+        ezeyes::ui::icon::ICON_SIZE,
+    )
 }
