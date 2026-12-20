@@ -7,7 +7,7 @@
    Spec filenames must be lowercase (`fNNN-slug.md`, except `TEMPLATE.md`); always rename specs with `git mv` to avoid data loss on case-insensitive filesystems.
 3. **Branch.** Create `feat/<issue>-<slug>`, `fix/<issue>-<slug>` or `chore/<issue>-<slug>` from the latest integrated state. Follow the [team coordination rules](team.md). Inspect status and run `just init`.
 4. **TDD.** Write one failing test per acceptance criterion first (red), implement the smallest complete solution and refactor with green tests. Apply the [mandatory regression rule](../AGENTS.md#hard-constraints) to bugs and findings using the [regression template](../tests/regressions/README.md).
-5. **Local verification.** Run `just fmt`, `just check-all` and task-specific checks. Fix recoverable failures, rerun gates and record actual commands, outcomes and environment.
+5. **Local verification.** Run `just fmt`, `just check-all`, `just cross` (Linux/macOS clippy from any host) and task-specific checks. Fix recoverable failures, rerun gates and record actual commands, outcomes and environment.
 6. **Review before push.** No branch is pushed before review: the Reviewer checks the diff against the spec and QA reproduces acceptance and regression evidence. Persist reports under [docs/qa/](qa/) and return findings to the Implementer.
 7. **Merge + push.** Only after a PASS review, the Orchestrator merges the branch into `main` and pushes `main` (no pull requests). Use atomic [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): validate presets`, `fix(platform): restore captured ramp`).
 
