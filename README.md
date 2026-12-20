@@ -26,6 +26,25 @@ A lightweight, cross-platform blue-light filter written in Rust (edition 2024) a
 | Late night | 1900 K | 20% |
 | Custom | 1000–6500 K | adjustable |
 
+## How it works
+
+- **Color.** Each Kelvin value maps to red/green/blue multipliers from the CIE 1931 blackbody table used by [Redshift](https://github.com/jonls/redshift/blob/master/src/colorramp.c). 6500 K is an exact no-op.
+- **Brightness.** Dimming is applied together with warmth: a warm screen at full brightness still stimulates the circadian system.
+- **Transitions.** Changes are interpolated in mireds (1,000,000 / K), which the eye perceives as even steps, with smooth easing on a schedule.
+- **Safety.** One writer owns the display gamma, captures the original ramps first, and restores them on quit or crash.
+
+## Research
+
+The presets follow evidence on melanopsin (ipRGC) light sensitivity, which peaks around 480–490 nm:
+
+- **CIE S 026:2018** — the standard for measuring melanopic light ([DOI](https://doi.org/10.25039/S026.2018)).
+- **Brown et al., 2022, *PLOS Biology*** — evening ≤ 10 lux and night ≤ 1 lux melanopic EDI recommendations ([DOI](https://doi.org/10.1371/journal.pbio.3001571)).
+- **Chang et al., 2015, *PNAS*** — evening e-reader light suppresses melatonin and delays sleep ([DOI](https://doi.org/10.1073/pnas.1418490112)).
+- **Nagare et al., 2019** — color shift alone falls short when brightness stays high, which is why ez-eyes dims too ([DOI](https://doi.org/10.1177/1477153517748189)).
+- **Duraccio et al., 2021** — a real-world trial found no sleep benefit from Night Shift alone ([DOI](https://doi.org/10.1016/j.sleh.2021.03.005)).
+
+Evidence on sleep outcomes is mixed; ez-eyes is a comfort tool, not a treatment. Full notes and references: [docs/research/blue-light-science.md](docs/research/blue-light-science.md).
+
 ## Platforms
 
 - **Windows** — working (GDI gamma ramps; SDR).
