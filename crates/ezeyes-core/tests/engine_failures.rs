@@ -225,7 +225,10 @@ fn engine_shutdown_cancels_and_restores() -> Result<(), String> {
     assert!(engine.is_shut_down());
     assert_eq!(backend.inner.borrow().applied.len(), writes);
     assert_eq!(backend.inner.borrow().restored, vec![1, 2]);
-    assert_eq!(engine.submit(Preset::Day.tone()), Err(EngineError::ShutDown));
+    assert_eq!(
+        engine.submit(Preset::Day.tone()),
+        Err(EngineError::ShutDown)
+    );
     assert_eq!(engine.flush(), Err(EngineError::ShutDown));
     Ok(())
 }
@@ -247,10 +250,6 @@ fn engine_drop_is_idempotent_after_restore() -> Result<(), String> {
 }
 
 #[test]
-#[expect(
-    clippy::panic,
-    reason = "intentionally triggers unwinding to verify RAII Drop restoration"
-)]
 fn engine_drop_restores_on_scope_exit_and_unwind() -> Result<(), String> {
     let orig = Ramp::identity(256);
     let backend = FaultGamma::with_ramps([(1, orig.clone()), (2, orig.clone())]);
