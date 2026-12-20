@@ -1,6 +1,6 @@
 # Testing
 
-The deterministic suite runs without a display, network or elevated rights. Hardware checks are opt-in and excluded from `just test` and the all-features CI suite.
+The deterministic suite runs without a display, network or elevated rights. Hardware checks are opt-in and excluded from `just test` and the all-features CI suite. Each Given/When/Then criterion in `docs/specs/` maps to at least one test at the lowest fitting layer, written failing first ([SDLC](sdlc.md)).
 
 ## Pyramid
 
