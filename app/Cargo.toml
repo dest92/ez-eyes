@@ -9,9 +9,12 @@ license.workspace = true
 directories = "6.0.0"
 ezeyes-core.workspace = true
 ezeyes-platform.workspace = true
+iced = { version = "0.14.0", default-features = false, features = ["tiny-skia", "crisp", "thread-pool"] }
 serde = { version = "1.0.230", features = ["derive"] }
+single-instance = "0.3.3"
 thiserror = "2.0.21"
 toml = "1.2.3"
+tray-icon = { version = "0.28.0", default-features = false }
 
 [dev-dependencies]
 ezeyes-core = { workspace = true, features = ["testing"] }
