@@ -1,7 +1,13 @@
 //! TOML configuration persistence with typed error reporting and safe defaults.
 
+#[path = "config_io.rs"]
+mod config_io;
+
 use directories::ProjectDirs;
-use ezeyes_core::{Preset, Schedule, ScheduleEntry, ScheduleError, TimeOfDay, Tone, ToneError};
+use ezeyes_core::{
+    MAX_SCHEDULE_ENTRIES, Preset, Schedule, ScheduleEntry, ScheduleError, TimeOfDay, Tone,
+    ToneError,
+};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
@@ -10,6 +16,8 @@ use thiserror::Error;
 
 /// Current configuration schema version.
 pub const SCHEMA_VERSION: u32 = 1;
+/// Maximum allowed configuration file size (64 KiB).
+pub const MAX_CONFIG_BYTES: usize = 64 * 1024;
 
 /// User configuration persisted to `config.toml`.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,6 +48,12 @@ pub enum ConfigError {
         #[source]
         source: io::Error,
     },
+    #[error("config at {path} is not a regular file")]
+    NotRegularFile { path: PathBuf },
+    #[error("config at {path} exceeds {limit} bytes")]
+    TooLarge { path: PathBuf, limit: usize },
+    #[error("unsupported config schema version {version} at {path}")]
+    UnsupportedSchema { path: PathBuf, version: u32 },
     #[error("corrupt TOML config at {path}: {source}")]
     Parse {
         path: PathBuf,
@@ -74,10 +88,7 @@ pub fn default_path() -> Result<PathBuf, ConfigError> {
 /// # Errors
 /// Returns a typed [`ConfigError`] on IO failure, corrupt TOML, or invalid domain values.
 pub fn load(path: &Path) -> Result<Config, ConfigError> {
-    let contents = fs::read_to_string(path).map_err(|source| ConfigError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
+    let contents = config_io::read_bounded(path)?;
     let raw: RawConfig = toml::from_str(&contents).map_err(|source| ConfigError::Parse {
         path: path.to_path_buf(),
         source,
@@ -112,10 +123,8 @@ pub fn save(path: &Path, config: &Config) -> Result<(), ConfigError> {
             source,
         })?;
     }
-    let tmp = path.with_extension("toml.tmp");
-    if let Err(source) = fs::write(&tmp, body) {
-        return Err(ConfigError::Io { path: tmp, source });
-    }
+    let tmp_dir = parent.unwrap_or_else(|| Path::new("."));
+    let tmp = config_io::write_unique_temp(tmp_dir, body.as_bytes())?;
     if let Err(source) = fs::rename(&tmp, path) {
         let _ = fs::remove_file(&tmp);
         return Err(ConfigError::Io {
@@ -222,7 +231,18 @@ impl RawConfig {
     }
 
     fn into_domain(self, path: &Path) -> Result<Config, ConfigError> {
-        let _ = self.schema_version;
+        if self.schema_version != SCHEMA_VERSION {
+            return Err(ConfigError::UnsupportedSchema {
+                path: path.to_path_buf(),
+                version: self.schema_version,
+            });
+        }
+        if self.schedule.entries.len() > MAX_SCHEDULE_ENTRIES {
+            return Err(ConfigError::InvalidSchedule {
+                path: path.to_path_buf(),
+                reason: ScheduleError::TooManyEntries,
+            });
+        }
         let custom_tone = self.custom_tone.into_domain(path)?;
         let mut entries = Vec::with_capacity(self.schedule.entries.len());
         for raw in self.schedule.entries {

@@ -8,6 +8,8 @@ use std::time::Duration;
 pub const DEFAULT_TRANSITION_MINUTES: u16 = 45;
 /// Maximum allowed transition duration in minutes.
 pub const MAX_TRANSITION_MINUTES: u16 = 180;
+/// Maximum allowed number of entries in a schedule.
+pub const MAX_SCHEDULE_ENTRIES: usize = 64;
 /// Number of seconds in a civil day (ignoring leap seconds).
 pub const SECS_PER_DAY: u32 = 86_400;
 
@@ -18,6 +20,8 @@ pub enum ScheduleError {
     InvalidTime,
     /// Schedule must contain at least one entry.
     EmptySchedule,
+    /// Schedule exceeds [`MAX_SCHEDULE_ENTRIES`].
+    TooManyEntries,
     /// Two or more entries share the same start time.
     DuplicateStartTime,
     /// Transition duration exceeds [`MAX_TRANSITION_MINUTES`].
@@ -90,6 +94,9 @@ impl Schedule {
     ) -> Result<Self, ScheduleError> {
         if entries.is_empty() {
             return Err(ScheduleError::EmptySchedule);
+        }
+        if entries.len() > MAX_SCHEDULE_ENTRIES {
+            return Err(ScheduleError::TooManyEntries);
         }
         if transition_minutes > MAX_TRANSITION_MINUTES {
             return Err(ScheduleError::InvalidTransitionMinutes);

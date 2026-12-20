@@ -15,6 +15,6 @@ pub use engine::{ApplyOutcome, Engine, EngineError};
 pub use gamma::{Error, Gamma, Ramp};
 pub use preset::{MAX_BRIGHTNESS, MIN_BRIGHTNESS, Preset, Tone, ToneError};
 pub use schedule::{
-    DEFAULT_TRANSITION_MINUTES, MAX_TRANSITION_MINUTES, SECS_PER_DAY, Schedule, ScheduleEntry,
-    ScheduleError, ScheduleRunner, TimeOfDay, local_secs_of_day,
+    DEFAULT_TRANSITION_MINUTES, MAX_SCHEDULE_ENTRIES, MAX_TRANSITION_MINUTES, SECS_PER_DAY,
+    Schedule, ScheduleEntry, ScheduleError, ScheduleRunner, TimeOfDay, local_secs_of_day,
 };
